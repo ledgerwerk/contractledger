@@ -1,0 +1,6 @@
+schema_version = 1
+layout_version = 3
+project_uuid = "e0648841-4d29-46e5-9533-c94ef4c5be35"
+tool = "taskledger"
+mount = "config"
+storage = "project"

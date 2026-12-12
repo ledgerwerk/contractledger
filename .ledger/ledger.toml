@@ -1,0 +1,18 @@
+schema_version = 3
+
+[project]
+uuid = "e0648841-4d29-46e5-9533-c94ef4c5be35"
+name = "contractledger"
+
+[ledgers.taskledger.mounts.data]
+storage = "external"
+root = "../ledger"
+
+[ledgers.taskledger.mounts.runtime]
+storage = "user-data"
+
+[ledgers.taskledger.mounts.logs]
+storage = "user-data"
+
+[ledgers.taskledger.mounts.indexes]
+storage = "cache"
