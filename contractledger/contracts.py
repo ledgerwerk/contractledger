@@ -101,9 +101,7 @@ class _Visitor(ast.NodeVisitor):
             not name.startswith("_")
             and not any(kind == "function" for _, kind in self.stack)
             and not any(
-                scope_name.startswith("_")
-                for scope_name, kind in self.stack
-                if kind == "class"
+                scope_name.startswith("_") for scope_name, kind in self.stack if kind == "class"
             )
         )
 
@@ -117,9 +115,7 @@ class _Visitor(ast.NodeVisitor):
                 qualname=qualname,
                 lineno=node.lineno,
                 end_lineno=getattr(node, "end_lineno", node.lineno),
-                kind="async_function"
-                if isinstance(node, ast.AsyncFunctionDef)
-                else "function",
+                kind="async_function" if isinstance(node, ast.AsyncFunctionDef) else "function",
                 is_public=self._is_public(node.name),
                 parameters=_arg_names(node),
                 annotated_parameters=_annotated_arg_names(node),
@@ -178,10 +174,7 @@ def _included(rel: Path, config: Config) -> bool:
     if not config.include:
         return True
     rel_posix = rel.as_posix()
-    return any(
-        rel_posix == p or rel_posix.startswith(p.rstrip("/") + "/")
-        for p in config.include
-    )
+    return any(rel_posix == p or rel_posix.startswith(p.rstrip("/") + "/") for p in config.include)
 
 
 def discover(root: Path, target: Path, config: Config) -> ScanResult:
@@ -268,13 +261,9 @@ def discover(root: Path, target: Path, config: Config) -> ScanResult:
 
         try:
             for directory, directories, filenames in os.walk(target, onerror=onerror):
-                directories[:] = [
-                    name for name in directories if name not in config.exclude
-                ]
+                directories[:] = [name for name in directories if name not in config.exclude]
                 paths.extend(
-                    Path(directory) / filename
-                    for filename in filenames
-                    if filename.endswith(".py")
+                    Path(directory) / filename for filename in filenames if filename.endswith(".py")
                 )
         except OSError as exc:
             onerror(exc)
@@ -364,7 +353,5 @@ def discover(root: Path, target: Path, config: Config) -> ScanResult:
                 key=lambda symbol: (symbol.path, symbol.lineno, symbol.qualname),
             )
         ),
-        findings=tuple(
-            sorted(findings, key=lambda finding: (finding.message, finding.code))
-        ),
+        findings=tuple(sorted(findings, key=lambda finding: (finding.message, finding.code))),
     )

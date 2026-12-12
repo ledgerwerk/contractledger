@@ -33,9 +33,7 @@ class BaselineTests(unittest.TestCase):
             symbols = scan(root)
             real_replace = os.replace
 
-            with patch(
-                "contractledger.baseline.os.replace", wraps=real_replace
-            ) as replace:
+            with patch("contractledger.baseline.os.replace", wraps=real_replace) as replace:
                 path = accept(root, symbols)
                 replace.assert_called_once()
                 self.assertEqual(replace.call_args.args[0].parent, path.parent)
@@ -59,9 +57,7 @@ class BaselineTests(unittest.TestCase):
             symbols = scan(root)
 
             with (
-                patch(
-                    "contractledger.baseline.os.replace", side_effect=OSError("blocked")
-                ),
+                patch("contractledger.baseline.os.replace", side_effect=OSError("blocked")),
                 self.assertRaises(OSError),
             ):
                 accept(root, symbols)
@@ -76,9 +72,7 @@ class BaselineTests(unittest.TestCase):
     def test_load_rejects_malformed_and_invalid_baselines(self):
         contract = {"symbol": "module.py:first", "clauses": [], "effects": ["pure"]}
         valid_fingerprint = hashlib.sha256(
-            json.dumps(
-                contract, sort_keys=True, separators=(",", ":"), ensure_ascii=False
-            ).encode()
+            json.dumps(contract, sort_keys=True, separators=(",", ":"), ensure_ascii=False).encode()
         ).hexdigest()
         cases = [
             ("not-json", "invalid-baseline"),

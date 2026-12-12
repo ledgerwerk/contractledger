@@ -20,6 +20,13 @@ from .runners import run_basedpyright, run_crosshair
 from .view import DashboardData, render_dashboard
 
 
+def _positive_int(value: str) -> int:
+    parsed = int(value)
+    if parsed <= 0:
+        raise argparse.ArgumentTypeError("must be a positive integer")
+    return parsed
+
+
 def _root() -> Path:
     return Path.cwd().resolve()
 
@@ -38,9 +45,7 @@ def _json(value: object) -> None:
     print(json.dumps(value, indent=2, sort_keys=True))
 
 
-def _error_data(
-    code: str, message: str, symbol: str | None = None
-) -> dict[str, object]:
+def _error_data(code: str, message: str, symbol: str | None = None) -> dict[str, object]:
     finding = Finding("error", code, symbol, message)
     return {
         "schema_version": 1,
@@ -82,9 +87,7 @@ def cmd_scan(args: argparse.Namespace) -> int:
 
 def cmd_check(args: argparse.Namespace) -> int:
     root, config, target_result = _scan(args.path)
-    full_result = (
-        target_result if _target(args.path) == root else discover(root, root, config)
-    )
+    full_result = target_result if _target(args.path) == root else discover(root, root, config)
     symbols = target_result.symbols
     findings = list(dict.fromkeys((*target_result.findings, *full_result.findings)))
     findings.extend(validate(list(symbols), config))
@@ -115,8 +118,7 @@ def cmd_check(args: argparse.Namespace) -> int:
     else:
         for finding in findings:
             print(
-                f"{finding.level.upper()} {finding.code} "
-                f"{finding.symbol or ''}: {finding.message}"
+                f"{finding.level.upper()} {finding.code} {finding.symbol or ''}: {finding.message}"
             )
         if baseline is None:
             print("INFO no approved baseline; run: contractledger baseline accept")
@@ -139,14 +141,10 @@ def cmd_inspect(args: argparse.Namespace) -> int:
             for finding in result.findings:
                 print(f"{finding.level.upper()} {finding.code}: {finding.message}")
         return 1
-    match = next(
-        (symbol for symbol in result.symbols if symbol.symbol == args.symbol), None
-    )
+    match = next((symbol for symbol in result.symbols if symbol.symbol == args.symbol), None)
     if match is None:
         if args.json:
-            data = _error_data(
-                "unknown-symbol", f"Unknown symbol: {args.symbol}", args.symbol
-            )
+            data = _error_data("unknown-symbol", f"Unknown symbol: {args.symbol}", args.symbol)
             data["symbol"] = None
             _json(data)
         else:
@@ -170,9 +168,7 @@ def cmd_inspect(args: argparse.Namespace) -> int:
 
 def _status_data(path: str | None) -> tuple[dict[str, object], DashboardData]:
     root, config, target_result = _scan(path)
-    full_result = (
-        target_result if _target(path) == root else discover(root, root, config)
-    )
+    full_result = target_result if _target(path) == root else discover(root, root, config)
     findings = list(dict.fromkeys((*target_result.findings, *full_result.findings)))
     findings.extend(validate(list(target_result.symbols), config))
     baseline = load_baseline(root)
@@ -181,9 +177,7 @@ def _status_data(path: str | None) -> tuple[dict[str, object], DashboardData]:
     public_symbols = [symbol for symbol in target_result.symbols if symbol.is_public]
     public_contracted = [symbol for symbol in public_symbols if symbol.has_contract]
     coverage = len(public_contracted) / len(public_symbols) if public_symbols else 1.0
-    all_coverage = (
-        len(contracted) / len(target_result.symbols) if target_result.symbols else 1.0
-    )
+    all_coverage = len(contracted) / len(target_result.symbols) if target_result.symbols else 1.0
     baseline_data = None if baseline is None or bdiff is None else bdiff.to_dict()
     data: dict[str, object] = {
         "schema_version": 1,
@@ -246,10 +240,7 @@ def cmd_status(args: argparse.Namespace) -> int:
         if not dashboard.baseline_present:
             print("Baseline: absent")
         else:
-            print(
-                "Repository baseline: "
-                f"{'clean' if dashboard.baseline_clean else 'changed'}"
-            )
+            print(f"Repository baseline: {'clean' if dashboard.baseline_clean else 'changed'}")
         for finding in dashboard.findings:
             print(f"{finding.level.upper()} {finding.code}: {finding.message}")
     return 0 if bool(data["ok"]) else 1
@@ -380,7 +371,7 @@ def build_parser() -> argparse.ArgumentParser:
     p.set_defaults(func=cmd_inspect)
     p = sub.add_parser("verify")
     p.add_argument("path", nargs="?", default=".")
-    p.add_argument("--timeout", type=int)
+    p.add_argument("--timeout", type=_positive_int)
     p.set_defaults(func=cmd_verify)
     p = sub.add_parser("typecheck")
     p.add_argument("path", nargs="?", default=".")

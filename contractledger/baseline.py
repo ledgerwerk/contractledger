@@ -85,9 +85,7 @@ def load(root: Path) -> dict[str, Any] | None:
     except FileNotFoundError:
         return None
     except (OSError, UnicodeError, json.JSONDecodeError) as exc:
-        raise BaselineError(
-            "invalid-baseline", f"Could not read baseline {path}: {exc}"
-        ) from exc
+        raise BaselineError("invalid-baseline", f"Could not read baseline {path}: {exc}") from exc
 
     if not isinstance(raw_data, dict):
         raise BaselineError("invalid-baseline", "Baseline must be a JSON object")
@@ -100,16 +98,12 @@ def load(root: Path) -> dict[str, Any] | None:
         )
     contracts_value: object = data.get("contracts")
     if not isinstance(contracts_value, dict):
-        raise BaselineError(
-            "invalid-baseline", "Baseline contracts must be a JSON object"
-        )
+        raise BaselineError("invalid-baseline", "Baseline contracts must be a JSON object")
     contracts = cast(dict[object, object], contracts_value)
 
     for symbol_value, entry_value in contracts.items():
         if not isinstance(symbol_value, str) or not isinstance(entry_value, dict):
-            raise BaselineError(
-                "invalid-baseline", "Each baseline contract must be an object"
-            )
+            raise BaselineError("invalid-baseline", "Each baseline contract must be an object")
         symbol = symbol_value
         entry = cast(dict[str, Any], entry_value)
         contract_value: object = entry.get("contract")
@@ -131,8 +125,7 @@ def load(root: Path) -> dict[str, Any] | None:
         ):
             raise BaselineError(
                 "baseline-fingerprint-invalid",
-                f"Fingerprint for {symbol!r} is not a matching lowercase "
-                "SHA-256 digest",
+                f"Fingerprint for {symbol!r} is not a matching lowercase SHA-256 digest",
             )
     return data
 
@@ -147,9 +140,7 @@ def diff(root: Path, symbols: Iterable[SymbolContract]) -> BaselineDiff:
     old = existing["contracts"]
     old_keys, new_keys = set(old), set(current)
     changed = [
-        key
-        for key in old_keys & new_keys
-        if old[key]["fingerprint"] != current[key]["fingerprint"]
+        key for key in old_keys & new_keys if old[key]["fingerprint"] != current[key]["fingerprint"]
     ]
     return BaselineDiff(
         added=sorted(new_keys - old_keys),

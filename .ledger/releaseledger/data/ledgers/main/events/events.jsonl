@@ -1,0 +1,2 @@
+{"data":{"status":"planned"},"event":"release.created","event_id":"event-0001","record_revisions":{"release:0.1.0":1},"release_version":"0.1.0","schema_version":2}
+{"data":{"entry_ids":["entry-0001","entry-0002","entry-0003"]},"event":"entry.batch_added","event_id":"event-0002","record_revisions":{"entry:0.1.0/entry-0001":1,"entry:0.1.0/entry-0002":1,"entry:0.1.0/entry-0003":1,"release:0.1.0":2},"release_version":"0.1.0","schema_version":2}

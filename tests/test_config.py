@@ -103,8 +103,7 @@ crosshair_timeout = 4
             for timeout in (0, -1):
                 with self.subTest(timeout=timeout):
                     path.write_text(
-                        "schema_version = 1\n[verification]\n"
-                        f"crosshair_timeout = {timeout}\n",
+                        f"schema_version = 1\n[verification]\ncrosshair_timeout = {timeout}\n",
                         encoding="utf-8",
                     )
                     with self.assertRaisesRegex(ConfigError, "positive integer"):

@@ -11,7 +11,7 @@ def run_crosshair(target: Path, timeout: int) -> int:
     if executable is None:
         print(
             "CrossHair is not installed. "
-            "Install with: python -m pip install -e '.[verify]'",
+            "Install with: python -m pip install 'contractledger[verify]'",
             file=sys.stderr,
         )
         return 2
@@ -31,7 +31,7 @@ def run_basedpyright(target: Path) -> int:
     if executable is None:
         print(
             "BasedPyright is not installed. "
-            "Install with: python -m pip install -e '.[verify]'",
+            "Install with: python -m pip install 'contractledger[verify]'",
             file=sys.stderr,
         )
         return 2

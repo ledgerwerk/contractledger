@@ -1,10 +1,9 @@
 from __future__ import annotations
 
+import tomllib
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, cast
-
-import tomllib
 
 CONFIG_PATH = Path(".ledger/contractledger/config.toml")
 
@@ -89,9 +88,7 @@ def load_config(root: Path) -> Config:
     except (OSError, UnicodeError, tomllib.TOMLDecodeError) as exc:
         raise ConfigError(f"Could not read config {path}: {exc}") from exc
     if type(raw.get("schema_version")) is not int or raw["schema_version"] != 1:
-        raise ConfigError(
-            f"Unsupported config schema_version: {raw.get('schema_version')!r}"
-        )
+        raise ConfigError(f"Unsupported config schema_version: {raw.get('schema_version')!r}")
 
     analysis_value: object = raw.get("analysis", {})
     contracts_value: object = raw.get("contracts", {})

@@ -22,6 +22,7 @@ from contractledger.cli import (
 from contractledger.config import load_config
 from contractledger.contracts import discover
 from contractledger.model import Finding
+from contractledger.runners import run_basedpyright, run_crosshair
 from contractledger.view import DashboardData, render_dashboard
 
 
@@ -105,9 +106,7 @@ crosshair_timeout = 10
 """,
                 encoding="utf-8",
             )
-            (root / "module.py").write_text(
-                "def public_api() -> None: pass\n", encoding="utf-8"
-            )
+            (root / "module.py").write_text("def public_api() -> None: pass\n", encoding="utf-8")
             stderr = io.StringIO()
 
             with (
@@ -153,9 +152,7 @@ crosshair_timeout = 10
             root = Path(td)
             (root / "module.py").write_text(contract_source("first"), encoding="utf-8")
 
-            success_status, success = run_json_command(
-                root, cmd_inspect, symbol="module.py:first"
-            )
+            success_status, success = run_json_command(root, cmd_inspect, symbol="module.py:first")
             missing_status, missing = run_json_command(
                 root, cmd_inspect, symbol="module.py:missing"
             )
@@ -273,14 +270,44 @@ crosshair_timeout = 10
         self.assertIn("Target: a.py", rendered)
 
     def test_view_parser_exposes_dashboard_options(self):
-        args = build_parser().parse_args(
-            ["view", "pkg", "--width", "100", "--no-color"]
-        )
+        args = build_parser().parse_args(["view", "pkg", "--width", "100", "--no-color"])
 
         self.assertIs(args.func, cmd_view)
         self.assertEqual(args.path, "pkg")
         self.assertEqual(args.width, 100)
         self.assertTrue(args.no_color)
+
+
+class VerifyTimeoutParserTests(unittest.TestCase):
+    def test_verify_timeout_requires_positive_integer(self):
+        parser = build_parser()
+        self.assertEqual(parser.parse_args(["verify", "--timeout", "1"]).timeout, 1)
+
+        for value in ("0", "-1", "not-an-integer"):
+            with self.subTest(value=value), redirect_stderr(io.StringIO()):
+                with self.assertRaises(SystemExit) as error:
+                    parser.parse_args(["verify", "--timeout", value])
+            self.assertEqual(error.exception.code, 2)
+
+
+class OptionalRunnerHintTests(unittest.TestCase):
+    def assert_missing_tool_hint(self, runner, *arguments):
+        stderr = io.StringIO()
+        with (
+            patch("contractledger.runners.shutil.which", return_value=None),
+            redirect_stderr(stderr),
+        ):
+            self.assertEqual(runner(*arguments), 2)
+
+        message = stderr.getvalue()
+        self.assertIn("python -m pip install 'contractledger[verify]'", message)
+        self.assertNotIn("-e '.[verify]'", message)
+
+    def test_crosshair_missing_tool_uses_public_install_hint(self):
+        self.assert_missing_tool_hint(run_crosshair, Path("target.py"), 10)
+
+    def test_basedpyright_missing_tool_uses_public_install_hint(self):
+        self.assert_missing_tool_hint(run_basedpyright, Path("target.py"))
 
 
 class DashboardRenderingTests(unittest.TestCase):
@@ -319,9 +346,7 @@ class DashboardRenderingTests(unittest.TestCase):
             public_contracted=0,
             validation_errors=0,
             validation_warnings=1,
-            findings=(
-                Finding("warning", "test-warning", None, "A dashboard warning."),
-            ),
+            findings=(Finding("warning", "test-warning", None, "A dashboard warning."),),
             baseline_present=False,
             baseline_clean=None,
         )

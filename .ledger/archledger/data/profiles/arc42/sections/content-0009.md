@@ -7,8 +7,8 @@ section: architecture_decisions
 title: Architecture Decisions
 order: 90
 status: accepted
-version: 2
+version: 3
 body_format: markdown
 ---
 
-The implementation separates non-importing discovery from optional execution-based analysis. Baseline approval is explicit and repository-wide, including for path-scoped checks. These are documented implementation choices, not independently recorded decision histories. See `README.md`.
+The implementation decisions below are recorded as ADRs and linked to the source behaviors and constraints they address. The main choices are non-importing AST discovery, explicit repository-wide baseline approval, and external opt-in symbolic/type verification. These choices do not establish implementation correctness. See the accepted ADR records and `README.md`.

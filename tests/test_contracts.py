@@ -175,9 +175,7 @@ def outer() -> None:
             symbols = {symbol.qualname: symbol for symbol in result.symbols}
 
             self.assertEqual(symbols["Account"].kind, "class")
-            self.assertEqual(
-                [clause.kind for clause in symbols["Account"].clauses], ["inv"]
-            )
+            self.assertEqual([clause.kind for clause in symbols["Account"].clauses], ["inv"])
             self.assertTrue(symbols["Account"].is_public)
             self.assertIn("Account.debit", symbols)
             self.assertTrue(symbols["Account.debit"].is_public)
@@ -256,9 +254,7 @@ class Outer:
             (root / "included.py").write_text("def selected(): pass", encoding="utf-8")
             excluded_dir = root / "tests"
             excluded_dir.mkdir()
-            (excluded_dir / "excluded.py").write_text(
-                "def ignored(): pass", encoding="utf-8"
-            )
+            (excluded_dir / "excluded.py").write_text("def ignored(): pass", encoding="utf-8")
             config = Config(
                 include=("included.py", "tests"),
                 exclude=("tests",),
@@ -268,9 +264,7 @@ class Outer:
 
             result = discover(root, root, config)
 
-            self.assertEqual(
-                [symbol.qualname for symbol in result.symbols], ["selected"]
-            )
+            self.assertEqual([symbol.qualname for symbol in result.symbols], ["selected"])
             self.assertTrue(result.ok)
 
 

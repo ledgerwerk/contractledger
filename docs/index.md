@@ -1,0 +1,45 @@
+# ContractLedger documentation
+
+ContractLedger turns Python docstring contracts into a reviewable, repository-approved contract surface for developers, coding agents, and CI. It discovers declarations from source without importing target modules, validates their syntax, protects an explicitly approved repository-wide baseline, and can delegate deeper analysis to CrossHair and BasedPyright.
+
+> ContractLedger protects declared contracts. It does not prove arbitrary implementation correctness and does not infer or enforce effects.
+
+## 60-second path
+
+```bash
+python -m pip install contractledger
+contractledger init
+contractledger scan --json
+contractledger check --json
+```
+
+Review declarations before running `contractledger baseline accept`.
+
+## Start here
+
+- [Getting started](getting-started.md)
+- [Contract language](contracts.md)
+- [CLI reference](cli.md)
+- [Approved baselines](baselines.md)
+- [Agent workflow](agent-workflow.md)
+
+## Documentation
+
+```{toctree}
+:maxdepth: 2
+:caption: Contents
+
+getting-started
+contracts
+configuration
+cli
+baselines
+verification
+machine-interface
+agent-workflow
+security
+architecture
+development
+release
+changelog
+```

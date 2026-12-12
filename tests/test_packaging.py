@@ -42,16 +42,12 @@ class WheelSmokeTest(unittest.TestCase):
                 "contractledger/view.py",
             }
             self.assertTrue(required.issubset(names), required - names)
-            metadata_path = next(
-                name for name in names if name.endswith(".dist-info/METADATA")
-            )
+            metadata_path = next(name for name in names if name.endswith(".dist-info/METADATA"))
             metadata = Parser().parsestr(archive.read(metadata_path).decode("utf-8"))
             version = metadata["Version"]
             self.assertEqual(metadata["Name"], "contractledger")
             self.assertEqual(metadata["License-Expression"], "Apache-2.0")
-            self.assertTrue(
-                any(name.endswith(".dist-info/licenses/LICENSE") for name in names)
-            )
+            self.assertTrue(any(name.endswith(".dist-info/licenses/LICENSE") for name in names))
 
         self.assertEqual(str(wheel_version), version)
         with tempfile.TemporaryDirectory() as temporary_directory:

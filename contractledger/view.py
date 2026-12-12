@@ -145,9 +145,7 @@ def _drift_lines(data: DashboardData, palette: _Palette) -> list[str]:
     return lines
 
 
-def render_dashboard(
-    data: DashboardData, *, width: int = 96, color: bool = False
-) -> str:
+def render_dashboard(data: DashboardData, *, width: int = 96, color: bool = False) -> str:
     """post[]: len(__return__) > 0
     Effects:
         pure"""
@@ -160,22 +158,16 @@ def render_dashboard(
     top = "╭" + "─" * left + title + "─" * (inner - left - len(title)) + "╮"
     lines = [top]
     lines.append(
-        _box_line(
-            f"Target: {data.target}    State: {state}  {palette.dim(reason)}", inner
-        )
+        _box_line(f"Target: {data.target}    State: {state}  {palette.dim(reason)}", inner)
     )
     lines.append(_section("Coverage", width))
     lines.append(
         _box_line(
-            _coverage_line(
-                "Public contracts", data.public_contracted, data.public_symbols
-            ),
+            _coverage_line("Public contracts", data.public_contracted, data.public_symbols),
             inner,
         )
     )
-    lines.append(
-        _box_line(_coverage_line("All symbols", data.contracted, data.symbols), inner)
-    )
+    lines.append(_box_line(_coverage_line("All symbols", data.contracted, data.symbols), inner))
     lines.append(_section("Validation", width))
     validation_state = (
         palette.green("clean")

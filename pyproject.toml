@@ -31,6 +31,12 @@ dev = [
   "ruff>=0.14",
 ]
 
+docs = [
+  "sphinx",
+  "sphinx-rtd-theme",
+  "myst-parser>=2.0.0",
+]
+
 release = [
   "build>=1.3",
   "twine>=6",
@@ -52,6 +58,7 @@ fallback_version = "0.0.0"
 
 [tool.ruff]
 target-version = "py312"
+exclude = ["setup/*", "notebooks/*"]
 line-length = 100
 
 [tool.ruff.lint]
@@ -72,6 +79,8 @@ max-complexity = 20
 
 [tool.ruff.lint.per-file-ignores]
 "__init__.py" = ["F401", "F403", "I001"]
+"tests/conftest.py" = ["E402"]
+"__manifest__.py" = ["B018"]
 
 [tool.ruff.lint.isort]
 section-order = ["future", "standard-library", "third-party", "first-party", "local-folder"]
@@ -79,5 +88,9 @@ section-order = ["future", "standard-library", "third-party", "first-party", "lo
 
 [project.urls]
 Homepage = "https://github.com/ledgerwerk/contractledger"
+Changelog = "https://github.com/ledgerwerk/contractledger/blob/main/docs/changelog.md"
 Repository = "https://github.com/ledgerwerk/contractledger"
 Issues = "https://github.com/ledgerwerk/contractledger/issues"
+
+[tool.ruff.format]
+exclude = ["setup/*", "notebooks/*"]
