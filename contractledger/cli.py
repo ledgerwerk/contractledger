@@ -2,6 +2,8 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
+import shutil
 import sys
 from pathlib import Path
 
@@ -15,6 +17,7 @@ from .config import Config, ConfigError, init_config, load_config
 from .contracts import discover
 from .model import Finding, ScanResult
 from .runners import run_basedpyright, run_crosshair
+from .view import DashboardData, render_dashboard
 
 
 def _root() -> Path:
@@ -165,10 +168,10 @@ def cmd_inspect(args: argparse.Namespace) -> int:
     return 0
 
 
-def cmd_status(args: argparse.Namespace) -> int:
-    root, config, target_result = _scan(args.path)
+def _status_data(path: str | None) -> tuple[dict[str, object], DashboardData]:
+    root, config, target_result = _scan(path)
     full_result = (
-        target_result if _target(args.path) == root else discover(root, root, config)
+        target_result if _target(path) == root else discover(root, root, config)
     )
     findings = list(dict.fromkeys((*target_result.findings, *full_result.findings)))
     findings.extend(validate(list(target_result.symbols), config))
@@ -181,11 +184,12 @@ def cmd_status(args: argparse.Namespace) -> int:
     all_coverage = (
         len(contracted) / len(target_result.symbols) if target_result.symbols else 1.0
     )
-    data = {
+    baseline_data = None if baseline is None or bdiff is None else bdiff.to_dict()
+    data: dict[str, object] = {
         "schema_version": 1,
         "version": __version__,
         "ok": not any(finding.level == "error" for finding in findings),
-        "target": args.path or ".",
+        "target": path or ".",
         "symbols": len(target_result.symbols),
         "contracted": len(contracted),
         "public_symbols": len(public_symbols),
@@ -198,30 +202,66 @@ def cmd_status(args: argparse.Namespace) -> int:
         "findings": [finding.to_dict() for finding in findings],
         "baseline_present": baseline is not None,
         "baseline_scope": "repository",
-        "baseline": None if baseline is None or bdiff is None else bdiff.to_dict(),
+        "baseline": baseline_data,
     }
+    dashboard = DashboardData(
+        version=__version__,
+        target=path or ".",
+        symbols=len(target_result.symbols),
+        contracted=len(contracted),
+        public_symbols=len(public_symbols),
+        public_contracted=len(public_contracted),
+        validation_errors=sum(finding.level == "error" for finding in findings),
+        validation_warnings=sum(finding.level == "warning" for finding in findings),
+        findings=tuple(findings),
+        baseline_present=baseline is not None,
+        baseline_clean=None if bdiff is None else bdiff.clean,
+        baseline_added=() if bdiff is None else tuple(bdiff.added),
+        baseline_changed=() if bdiff is None else tuple(bdiff.changed),
+        baseline_removed=() if bdiff is None else tuple(bdiff.removed),
+    )
+    return data, dashboard
+
+
+def cmd_status(args: argparse.Namespace) -> int:
+    data, dashboard = _status_data(args.path)
     if args.json:
         _json(data)
     else:
-        print(f"ContractLedger {__version__}")
-        print(f"Target: {data['target']}")
-        print(
-            f"Public contracts: {len(public_contracted)}/{len(public_symbols)} "
-            f"({coverage:.1%})"
+        print(f"ContractLedger {dashboard.version}")
+        print(f"Target: {dashboard.target}")
+        coverage = (
+            dashboard.public_contracted / dashboard.public_symbols
+            if dashboard.public_symbols
+            else 1.0
         )
         print(
-            f"Validation: {data['validation_errors']} errors, "
-            f"{data['validation_warnings']} warnings"
+            f"Public contracts: {dashboard.public_contracted}/"
+            f"{dashboard.public_symbols} ({coverage:.1%})"
         )
         print(
-            "Baseline: absent"
-            if baseline is None
-            else "Repository baseline: "
-            f"{'clean' if bdiff and bdiff.clean else 'changed'}"
+            f"Validation: {dashboard.validation_errors} errors, "
+            f"{dashboard.validation_warnings} warnings"
         )
-        for finding in findings:
+        if not dashboard.baseline_present:
+            print("Baseline: absent")
+        else:
+            print(
+                "Repository baseline: "
+                f"{'clean' if dashboard.baseline_clean else 'changed'}"
+            )
+        for finding in dashboard.findings:
             print(f"{finding.level.upper()} {finding.code}: {finding.message}")
-    return 0 if data["ok"] else 1
+    return 0 if bool(data["ok"]) else 1
+
+
+def cmd_view(args: argparse.Namespace) -> int:
+    data, dashboard = _status_data(args.path)
+    terminal_width = shutil.get_terminal_size((96, 24)).columns
+    width = args.width if args.width is not None else terminal_width
+    color = not args.no_color and "NO_COLOR" not in os.environ and sys.stdout.isatty()
+    print(render_dashboard(dashboard, width=width, color=color))
+    return 0 if bool(data["ok"]) else 1
 
 
 def cmd_baseline_accept(args: argparse.Namespace) -> int:
@@ -302,6 +342,7 @@ def cmd_capabilities(args: argparse.Namespace) -> int:
         "crosshair": "external_optional",
         "basedpyright": "external_optional",
         "json": True,
+        "terminal_dashboard": True,
         "incremental_dependency_graph": False,
     }
     data = {"schema_version": 1, "ok": True, "capabilities": capabilities}
@@ -328,6 +369,11 @@ def build_parser() -> argparse.ArgumentParser:
         p.add_argument("path", nargs="?", default=".")
         p.add_argument("--json", action="store_true")
         p.set_defaults(func=func)
+    p = sub.add_parser("view", help="show a human-readable terminal dashboard")
+    p.add_argument("path", nargs="?", default=".")
+    p.add_argument("--width", type=int)
+    p.add_argument("--no-color", action="store_true")
+    p.set_defaults(func=cmd_view)
     p = sub.add_parser("inspect")
     p.add_argument("symbol")
     p.add_argument("--json", action="store_true")

@@ -72,6 +72,8 @@ contractledger baseline diff --json
 
 `status --json` reports public API contract coverage, validation findings, and repository baseline state. The repository's self-configuration is `.ledger/contractledger/config.toml`; it scopes the self-check to ContractLedger's core modules and requires contracts for their public symbols.
 
+For human inspection, `contractledger view [PATH]` renders a dependency-free terminal dashboard with coverage, validation health, approved-baseline state, drift details, and findings. It is read-only, enables color only on an interactive terminal, honors `NO_COLOR`, and accepts `--width N` for narrow terminals. Baseline comparison remains repository-wide for path-scoped views. Agents and CI should continue to use structured commands such as `status --json`, `check --json`, and `baseline diff --json` rather than parsing the dashboard.
+
 ## Contract grammar
 
 ```python
@@ -110,6 +112,7 @@ contractledger scan [PATH] [--json]
 contractledger check [PATH] [--json]
 contractledger inspect SYMBOL [--json]
 contractledger status [PATH] [--json]
+contractledger view [PATH] [--width N] [--no-color]
 contractledger baseline accept
 contractledger baseline diff [--json]
 contractledger verify [PATH] [--timeout SECONDS]

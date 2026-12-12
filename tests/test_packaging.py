@@ -39,6 +39,7 @@ class WheelSmokeTest(unittest.TestCase):
                 "contractledger/model.py",
                 "contractledger/runners.py",
                 "contractledger/py.typed",
+                "contractledger/view.py",
             }
             self.assertTrue(required.issubset(names), required - names)
             metadata_path = next(

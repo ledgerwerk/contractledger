@@ -229,6 +229,28 @@
         "symbol": "contractledger/model.py:SymbolContract.to_dict"
       },
       "fingerprint": "f77efdd22e36bdc2e69d667331bdb79d94667f21275205e6a0231f8470869c32"
+    },
+    "contractledger/view.py:DashboardData": {
+      "contract": {
+        "clauses": [],
+        "effects": ["pure"],
+        "symbol": "contractledger/view.py:DashboardData"
+      },
+      "fingerprint": "cca83e78bbdbb13bcc15469f934d889657b824948a557a73170b8fb0ca8c9cc9"
+    },
+    "contractledger/view.py:render_dashboard": {
+      "contract": {
+        "clauses": [
+          {
+            "expression": "len(__return__) > 0",
+            "kind": "post[]",
+            "raw": "post[]: len(__return__) > 0"
+          }
+        ],
+        "effects": ["pure"],
+        "symbol": "contractledger/view.py:render_dashboard"
+      },
+      "fingerprint": "9f0c2493899e96ce1019dddba3fa570d00b297a6359a4befb76de9cb8b2e45f1"
     }
   },
   "schema_version": 1

@@ -7,6 +7,7 @@ include = [
   "contractledger/config.py",
   "contractledger/contracts.py",
   "contractledger/model.py",
+  "contractledger/view.py",
 ]
 exclude = [
   ".git",

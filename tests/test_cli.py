@@ -16,10 +16,13 @@ from contractledger.cli import (
     cmd_check,
     cmd_inspect,
     cmd_status,
+    cmd_view,
     main,
 )
 from contractledger.config import load_config
 from contractledger.contracts import discover
+from contractledger.model import Finding
+from contractledger.view import DashboardData, render_dashboard
 
 
 def contract_source(name: str, effect: str = "pure") -> str:
@@ -186,6 +189,7 @@ crosshair_timeout = 10
         self.assertTrue(data["capabilities"]["fail_closed_discovery"])
         self.assertTrue(data["capabilities"]["class_invariants"])
         self.assertEqual(data["capabilities"]["baseline_scope"], "repository")
+        self.assertTrue(data["capabilities"]["terminal_dashboard"])
 
     def test_config_and_baseline_domain_errors_are_json_and_have_exit_codes(self):
         with tempfile.TemporaryDirectory() as td:
@@ -221,6 +225,114 @@ crosshair_timeout = 10
         self.assertEqual(config_data["findings"][0]["code"], "invalid-config")
         self.assertEqual(baseline_exit.exception.code, 1)
         self.assertEqual(baseline_data["findings"][0]["code"], "invalid-baseline")
+
+    def test_view_renders_clean_human_dashboard(self):
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td)
+            (root / "module.py").write_text(contract_source("first"), encoding="utf-8")
+            accept(root, discover(root, root, load_config(root)).symbols)
+            output = io.StringIO()
+            args = SimpleNamespace(path=".", width=80, no_color=True)
+
+            with (
+                patch("contractledger.cli._root", return_value=root),
+                redirect_stdout(output),
+            ):
+                status = cmd_view(args)
+
+        rendered = output.getvalue()
+        self.assertEqual(status, 0)
+        self.assertIn("ContractLedger", rendered)
+        self.assertIn("Public contracts", rendered)
+        self.assertIn("CLEAN", rendered)
+        self.assertIn("No validation findings.", rendered)
+        self.assertNotIn(chr(27), rendered)
+
+    def test_view_surfaces_repository_baseline_drift(self):
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td)
+            (root / "a.py").write_text(contract_source("first"), encoding="utf-8")
+            (root / "b.py").write_text(contract_source("second"), encoding="utf-8")
+            accept(root, discover(root, root, load_config(root)).symbols)
+            (root / "b.py").write_text(
+                contract_source("second", "filesystem-read"), encoding="utf-8"
+            )
+            output = io.StringIO()
+            args = SimpleNamespace(path="a.py", width=88, no_color=True)
+
+            with (
+                patch("contractledger.cli._root", return_value=root),
+                redirect_stdout(output),
+            ):
+                status = cmd_view(args)
+
+        rendered = output.getvalue()
+        self.assertEqual(status, 0)
+        self.assertIn("DRIFT", rendered)
+        self.assertIn("CHANGED b.py:second", rendered)
+        self.assertIn("Target: a.py", rendered)
+
+    def test_view_parser_exposes_dashboard_options(self):
+        args = build_parser().parse_args(
+            ["view", "pkg", "--width", "100", "--no-color"]
+        )
+
+        self.assertIs(args.func, cmd_view)
+        self.assertEqual(args.path, "pkg")
+        self.assertEqual(args.width, 100)
+        self.assertTrue(args.no_color)
+
+
+class DashboardRenderingTests(unittest.TestCase):
+    def test_dashboard_renders_coverage_and_fits_narrow_terminal(self):
+        data = DashboardData(
+            version="0.1.0",
+            target=".",
+            symbols=10,
+            contracted=5,
+            public_symbols=4,
+            public_contracted=4,
+            validation_errors=0,
+            validation_warnings=0,
+            findings=(),
+            baseline_present=True,
+            baseline_clean=True,
+        )
+
+        rendered = render_dashboard(data, width=40)
+        lines = rendered.splitlines()
+
+        self.assertIn("READY", rendered)
+        self.assertIn("Public contracts", rendered)
+        self.assertIn("100.0%", rendered)
+        self.assertIn("No validation findings.", rendered)
+        self.assertTrue(all(len(line) <= 72 for line in lines))
+        self.assertEqual(len(lines[0]), 72)
+
+    def test_dashboard_color_is_opt_in(self):
+        data = DashboardData(
+            version="0.1.0",
+            target=".",
+            symbols=0,
+            contracted=0,
+            public_symbols=0,
+            public_contracted=0,
+            validation_errors=0,
+            validation_warnings=1,
+            findings=(
+                Finding("warning", "test-warning", None, "A dashboard warning."),
+            ),
+            baseline_present=False,
+            baseline_clean=None,
+        )
+
+        plain = render_dashboard(data, width=72)
+        colored = render_dashboard(data, width=72, color=True)
+
+        self.assertNotIn(chr(27), plain)
+        self.assertIn(chr(27), colored)
+        self.assertIn("test-warning", plain)
+        self.assertIn("REVIEW", plain)
 
 
 if __name__ == "__main__":
