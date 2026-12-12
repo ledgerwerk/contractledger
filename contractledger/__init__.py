@@ -1,13 +1,13 @@
 from __future__ import annotations
 
-try:
-    from ._version import __version__
-except ImportError:
-    try:
-        from importlib.metadata import version
+from importlib.metadata import PackageNotFoundError, version
 
-        __version__ = version("contractledger")
-    except Exception:
+try:
+    __version__ = version("contractledger")
+except PackageNotFoundError:
+    try:
+        from ._version import __version__
+    except ImportError:
         __version__ = "0.0.0"
 
 __all__ = ["__version__"]

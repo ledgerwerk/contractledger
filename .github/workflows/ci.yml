@@ -1,0 +1,38 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - name: Install development and verification tools
+        run: python -m pip install -e '.[dev,verify,release]'
+      - name: Build source distribution and wheel
+        run: python -m build
+      - name: Check release artifacts
+        run: twine check dist/*
+      - name: Run tests
+        run: python -m pytest
+      - name: Run Ruff
+        run: ruff check .
+      - name: Run strict BasedPyright
+        run: basedpyright contractledger
+      - name: Scan ContractLedger core
+        run: contractledger scan --json
+      - name: Check ContractLedger contracts
+        run: contractledger check --json
+      - name: Verify the approved repository baseline
+        run: contractledger baseline diff --json

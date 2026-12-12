@@ -6,9 +6,24 @@ respect_gitignore = true
 # exclude = ["*/.venv/*", "integration_tests", "examples", "docs"]
 gitignore_allow = ["contractledger/_version.py"]
 exclude = ["*/.venv/*", "integration_tests", "todo.md"]
-include = ["**/*.py", "**/*.toml", "**/*.rst", "**/*.md", "**/*.typed", "**/*.js", "**/*.css", "**/*.html", "**/*.conf", "LICENSE", "**/*.typed"]
 split_max_chars = 5000000
-manifest = false
+include = [
+  "**/*.py",
+  "**/*.toml",
+  "**/*.json",
+  "**/*.yml",
+  "**/*.yaml",
+  "**/*.rst",
+  "**/*.md",
+  "**/*.typed",
+  "**/*.js",
+  "**/*.css",
+  "**/*.html",
+  "**/*.conf",
+  "LICENSE",
+  ".gitignore",
+]
+manifest = true
 layout = "full"
 profile = "portable-agent"
 emit_standalone_unpacker = true

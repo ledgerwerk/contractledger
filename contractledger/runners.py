@@ -10,7 +10,8 @@ def run_crosshair(target: Path, timeout: int) -> int:
     executable = shutil.which("crosshair")
     if executable is None:
         print(
-            "CrossHair is not installed. Install with: python -m pip install -e '.[verify]'",
+            "CrossHair is not installed. "
+            "Install with: python -m pip install -e '.[verify]'",
             file=sys.stderr,
         )
         return 2
@@ -29,7 +30,8 @@ def run_basedpyright(target: Path) -> int:
     executable = shutil.which("basedpyright")
     if executable is None:
         print(
-            "BasedPyright is not installed. Install with: python -m pip install -e '.[verify]'",
+            "BasedPyright is not installed. "
+            "Install with: python -m pip install -e '.[verify]'",
             file=sys.stderr,
         )
         return 2

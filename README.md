@@ -1,77 +1,83 @@
-# ContractLedger MVP
+# ContractLedger
 
-ContractLedger turns Python docstring contracts into a small, agent-friendly verification surface.
+> Status: 0.1.x alpha.
 
-This MVP deliberately uses a **flat package layout** (no `src/` directory) and
-**dynamic versioning via `setuptools-scm`**.
+ContractLedger turns Python docstring contracts into a verification and approval surface for coding agents and CI. It scans source with the AST without importing target modules, records an approved contract baseline, detects contract drift, emits structured JSON, and can delegate deeper checks to CrossHair and BasedPyright.
 
 ## What it does
 
-- discovers Python functions/classes with AST only (no imports);
-- extracts PEP 316-style `pre:`, `post[...]`, `inv:`, and `raises:` clauses;
-- extracts an optional `Effects:` block;
-- validates contract expressions syntactically;
-- records an approved contract baseline;
-- detects changed, added, or removed approved contracts;
-- emits stable JSON for coding agents;
-- can delegate symbolic checking to CrossHair;
-- can delegate strict type checking to BasedPyright.
+- Discovers functions, async functions, classes, and methods, including class invariants, without importing scanned source.
+- Fails closed when a target or source cannot be inspected, decoded, or parsed.
+- Parses PEP 316-style `pre:`, `post:`, `post[...]`, `raises:`, and class-level `inv:` declarations.
+- Validates contract syntax, required public contracts, and configuration.
+- Records reviewed contracts and effects in a repository-wide baseline. Added, changed, or removed approved contracts are drift.
+- Emits stable machine-readable JSON and exit codes for CI and agents.
+- Delegates optional symbolic checks to CrossHair and type checking to BasedPyright.
 
-## Install for development
+`Effects:` blocks are declaration metadata. ContractLedger does not infer or enforce effects in v0.1. Its baseline protects the declared contract payload, not the implementation's semantic correctness.
 
-```bash
-python -m venv .venv
-. .venv/bin/activate
-python -m pip install -e '.[dev,verify]'
-```
+## Installation
 
-Initialize Git before relying on meaningful dynamic versions:
+Install the package for normal use:
 
 ```bash
-git init
-git add .
-git commit -m "Initial ContractLedger MVP"
-git tag v0.1.0
-contractledger --version
+python -m pip install contractledger
 ```
 
-`setuptools-scm` writes `contractledger/_version.py` at build/install time. That file is
-not committed. Without Git metadata, the configured fallback is `0.0.0`.
+Install optional verification tools:
 
-## Quick start
+```bash
+python -m pip install 'contractledger[verify]'
+```
+
+For development and release checks:
+
+```bash
+python -m pip install -e '.[dev,verify,release]'
+```
+
+The repository skill at `skills/contractledger/SKILL.md` is for agents working in this source repository. It is not installed as a skill by `pip install contractledger`.
+
+## First-use workflow
+
+From the repository root:
 
 ```bash
 contractledger init
-contractledger scan
-contractledger check
-contractledger baseline accept
-contractledger status
-```
-
-After implementation changes:
-
-```bash
-contractledger baseline diff
-contractledger check
-contractledger verify
-contractledger typecheck
-```
-
-For agents:
-
-```bash
 contractledger scan --json
-contractledger inspect package/module.py:qualname --json
-contractledger status --json
-contractledger capabilities --json
+contractledger check --json
 ```
 
-## Contract format
+Review discovered symbols, their contracts, and any findings before approving a baseline. Baseline acceptance is an explicit approval action that changes the repository's normative contract set. Do not run it automatically to clear a failing check or diff.
+
+After review and approval, create the initial baseline:
+
+```bash
+contractledger baseline accept
+contractledger baseline diff --json
+```
+
+The baseline is stored at `.ledger/contractledger/baseline.json`. It is repository-wide. A targeted `check PATH` still compares the repository-wide baseline, and `baseline diff` always scans the repository.
+
+Once a baseline exists, any added, changed, or removed approved contract makes the baseline diff unclean and blocks `check`. A new baseline should be accepted only after the contract change is intentional and approved.
+
+## Agent workflow
+
+```bash
+contractledger scan path/to/module.py --json
+contractledger inspect path/to/module.py:qualname --json
+contractledger check path/to/module.py --json
+contractledger baseline diff --json
+```
+
+`status --json` reports public API contract coverage, validation findings, and repository baseline state. The repository's self-configuration is `.ledger/contractledger/config.toml`; it scopes the self-check to ContractLedger's core modules and requires contracts for their public symbols.
+
+## Contract grammar
 
 ```python
 def transfer(source: int, destination: int, amount: int) -> tuple[int, int]:
     """
-    Transfer money between accounts.
+    Transfer an amount between accounts.
 
     pre: amount > 0
     pre: source >= amount
@@ -86,22 +92,17 @@ def transfer(source: int, destination: int, amount: int) -> tuple[int, int]:
     return source - amount, destination + amount
 ```
 
-The `pre:`/`post[]:` syntax is intentionally compatible with CrossHair's PEP 316 mode.
-`Effects:` is ContractLedger metadata in this MVP; effect inference is not implemented yet.
+`post[]` uses CrossHair's PEP 316 semantics: empty brackets assert that the function does not mutate its arguments. Class docstrings may declare `inv:` clauses. ContractLedger validates expressions syntactically; it does not execute them during discovery or `check`.
 
-## Baseline policy
+## Effects and symbolic verification
 
-`contractledger baseline accept` writes:
+Effects such as `pure`, `filesystem-read`, and `filesystem-write` are explicit declarations protected by the baseline. They are not inferred, enforced, or treated as proof that an implementation has no other effects.
 
-```text
-.ledger/contractledger/baseline.json
-```
+CrossHair executes analyzed Python code. Use it only on trusted code. Prefer pure, self-contained targets. Use an external sandbox when analyzing untrusted or effectful code. A counterexample is actionable evidence; the absence of a counterexample is not proof of correctness.
 
-After that, changed or removed approved contracts are blockers for `check`.
-The MVP intentionally does **not** try to prove that a changed contract is weaker or stronger.
-Any approved contract change requires an explicit new `baseline accept`.
+Run `contractledger verify PATH` only when CrossHair is installed and the target is appropriate for symbolic execution. Run `contractledger typecheck PATH` when BasedPyright is installed.
 
-## Commands
+## Commands and exit codes
 
 ```text
 contractledger init
@@ -109,18 +110,37 @@ contractledger scan [PATH] [--json]
 contractledger check [PATH] [--json]
 contractledger inspect SYMBOL [--json]
 contractledger status [PATH] [--json]
-contractledger baseline accept [PATH]
-contractledger baseline diff [PATH] [--json]
+contractledger baseline accept
+contractledger baseline diff [--json]
 contractledger verify [PATH] [--timeout SECONDS]
 contractledger typecheck [PATH]
 contractledger capabilities [--json]
 contractledger --version
 ```
 
-## Scope of the MVP
+- `0`: verification succeeded.
+- `1`: source, contract, or baseline verification failed.
+- `2`: command, configuration, environment, or optional-tool problem.
 
-This is intentionally small. It does not yet include transitive effect analysis,
-incremental dependency invalidation, requirement links, Ledgercore-backed external mounts,
-an SQLite semantic index, contract weakening analysis, or sandboxing of code executed by CrossHair.
+`baseline accept` and `baseline diff` operate on the whole repository and do not take a path argument.
 
-CrossHair analyzes executable Python. Run it only on code you trust or inside an appropriate sandbox.
+## Development checks
+
+CI runs the test suite, Ruff, strict BasedPyright, ContractLedger's own scan/check/baseline diff, and release artifact checks. To run the main checks locally:
+
+```bash
+python -m pytest
+ruff check .
+basedpyright contractledger
+python -m contractledger scan --json
+python -m contractledger check --json
+python -m contractledger baseline diff --json
+python -m build
+twine check dist/*
+```
+
+The installed package version comes from distribution metadata. `setuptools-scm` supplies build versions and a generated `_version.py` fallback for source checkouts; users do not need to initialize or tag Git to install the package. The wheel includes `contractledger/py.typed` for typed consumers.
+
+## Scope
+
+ContractLedger v0.1 does not infer effects, prove that a changed contract is weaker or stronger, analyze transitive effect dependencies, provide a sandbox for CrossHair, or install the repository agent skill as a Python package resource.

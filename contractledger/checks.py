@@ -7,6 +7,8 @@ from .model import Finding, SymbolContract
 
 
 def validate(symbols: list[SymbolContract], config: Config) -> list[Finding]:
+    """Effects:
+    pure"""
     findings: list[Finding] = []
     for symbol in symbols:
         for clause in symbol.clauses:
@@ -57,10 +59,10 @@ def validate(symbols: list[SymbolContract], config: Config) -> list[Finding]:
                     "error",
                     "missing-contract",
                     symbol.symbol,
-                    "public function has no contract",
+                    "public symbol has no contract",
                 )
             )
-        if symbol.has_contract:
+        if symbol.kind in ("function", "async_function") and symbol.has_contract:
             missing = set(symbol.parameters) - set(symbol.annotated_parameters)
             missing.discard("self")
             missing.discard("cls")

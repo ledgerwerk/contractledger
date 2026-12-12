@@ -1,0 +1,25 @@
+schema_version = 1
+
+[analysis]
+include = [
+  "contractledger/baseline.py",
+  "contractledger/checks.py",
+  "contractledger/config.py",
+  "contractledger/contracts.py",
+  "contractledger/model.py",
+]
+exclude = [
+  ".git",
+  ".ledger",
+  ".venv",
+  "__pycache__",
+  "build",
+  "dist",
+  "tests",
+]
+
+[contracts]
+require_public = true
+
+[verification]
+crosshair_timeout = 10

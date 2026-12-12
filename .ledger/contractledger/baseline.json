@@ -1,0 +1,235 @@
+{
+  "contracts": {
+    "contractledger/baseline.py:BaselineError": {
+      "contract": {
+        "clauses": [],
+        "effects": ["pure"],
+        "symbol": "contractledger/baseline.py:BaselineError"
+      },
+      "fingerprint": "40d8a510fe7ca7482c0c2b13d979c3fc480161aa1c70232ecfa3318ef2ded6e0"
+    },
+    "contractledger/baseline.py:accept": {
+      "contract": {
+        "clauses": [],
+        "effects": ["filesystem-write"],
+        "symbol": "contractledger/baseline.py:accept"
+      },
+      "fingerprint": "8230168c753022910b7a8fb8091196f32323f330f92f3cf664f6fd39a4561737"
+    },
+    "contractledger/baseline.py:current_contracts": {
+      "contract": {
+        "clauses": [],
+        "effects": ["pure"],
+        "symbol": "contractledger/baseline.py:current_contracts"
+      },
+      "fingerprint": "bd4629360011247a1a5add970421c27b2c7b1daf16a1cd6bfc19f9118f260dec"
+    },
+    "contractledger/baseline.py:diff": {
+      "contract": {
+        "clauses": [],
+        "effects": ["filesystem-read"],
+        "symbol": "contractledger/baseline.py:diff"
+      },
+      "fingerprint": "64fcf0c38d552e0220de5c587fb8849152afcb79576eb5af257981fe1291a557"
+    },
+    "contractledger/baseline.py:load": {
+      "contract": {
+        "clauses": [],
+        "effects": ["filesystem-read"],
+        "symbol": "contractledger/baseline.py:load"
+      },
+      "fingerprint": "18c5ced295274dfbbad89f561269b0f498410ed9b7efa353d723c424c92248c9"
+    },
+    "contractledger/checks.py:validate": {
+      "contract": {
+        "clauses": [],
+        "effects": ["pure"],
+        "symbol": "contractledger/checks.py:validate"
+      },
+      "fingerprint": "ca9aad06e347362ff51264713b383d7a5ca2a39081a86e732b8054375368f9d0"
+    },
+    "contractledger/config.py:Config": {
+      "contract": {
+        "clauses": [],
+        "effects": ["pure"],
+        "symbol": "contractledger/config.py:Config"
+      },
+      "fingerprint": "4984d6671e20b20e43b48cb57eea4813bc604c04995ba4bc83ab4f16cfc026d9"
+    },
+    "contractledger/config.py:ConfigError": {
+      "contract": {
+        "clauses": [],
+        "effects": ["pure"],
+        "symbol": "contractledger/config.py:ConfigError"
+      },
+      "fingerprint": "3ba3d14be306eac4c385db84879f4e14e5c8c4a63aad97d2aec456a54f0e4d9a"
+    },
+    "contractledger/config.py:init_config": {
+      "contract": {
+        "clauses": [],
+        "effects": ["filesystem-read", "filesystem-write"],
+        "symbol": "contractledger/config.py:init_config"
+      },
+      "fingerprint": "6007e9327155ce0ad65691752a3eeb937435b5c6cd15441d0af1e62b8af7a9e9"
+    },
+    "contractledger/config.py:load_config": {
+      "contract": {
+        "clauses": [],
+        "effects": ["filesystem-read"],
+        "symbol": "contractledger/config.py:load_config"
+      },
+      "fingerprint": "fdfe6d28cd3be38ec1a503768a02a6b20dd1522c229ebf9a5305565cdfe8b12a"
+    },
+    "contractledger/contracts.py:discover": {
+      "contract": {
+        "clauses": [],
+        "effects": ["filesystem-read"],
+        "symbol": "contractledger/contracts.py:discover"
+      },
+      "fingerprint": "ff995e3cda90b4f0eec5809319d6d75b313e974efc5ab7528ba91a75357b2382"
+    },
+    "contractledger/contracts.py:parse_docstring": {
+      "contract": {
+        "clauses": [],
+        "effects": ["pure"],
+        "symbol": "contractledger/contracts.py:parse_docstring"
+      },
+      "fingerprint": "48014fbd37af647a62272507d30574410580cda425539bfa141021cfc1b16af0"
+    },
+    "contractledger/model.py:BaselineDiff": {
+      "contract": {
+        "clauses": [],
+        "effects": ["pure"],
+        "symbol": "contractledger/model.py:BaselineDiff"
+      },
+      "fingerprint": "e1aeb4f4052f9a556c8850080750862a152bfdd70c4e890dbe38af5922da1da7"
+    },
+    "contractledger/model.py:BaselineDiff.clean": {
+      "contract": {
+        "clauses": [
+          {
+            "expression": "__return__ == (not self.added and not self.changed and not self.removed)",
+            "kind": "post[]",
+            "raw": "post[]: __return__ == (not self.added and not self.changed and not self.removed)"
+          }
+        ],
+        "effects": ["pure"],
+        "symbol": "contractledger/model.py:BaselineDiff.clean"
+      },
+      "fingerprint": "c033ba3fd9c9b0f69890f0f5c358cd481f35600f73953ce0ceaf8d5882a70d74"
+    },
+    "contractledger/model.py:BaselineDiff.to_dict": {
+      "contract": {
+        "clauses": [],
+        "effects": ["pure"],
+        "symbol": "contractledger/model.py:BaselineDiff.to_dict"
+      },
+      "fingerprint": "c43a0b04df0cd4490a95f82f8433d5d3628e12911f0f4d7e53fac91419bf0185"
+    },
+    "contractledger/model.py:Clause": {
+      "contract": {
+        "clauses": [],
+        "effects": ["pure"],
+        "symbol": "contractledger/model.py:Clause"
+      },
+      "fingerprint": "bffc9501ca5367023fda067aa45259483ecfdccf0c0b1251dc97d2e7daaa925b"
+    },
+    "contractledger/model.py:Clause.to_dict": {
+      "contract": {
+        "clauses": [
+          {
+            "expression": "__return__[\"kind\"] == self.kind",
+            "kind": "post[]",
+            "raw": "post[]: __return__[\"kind\"] == self.kind"
+          }
+        ],
+        "effects": ["pure"],
+        "symbol": "contractledger/model.py:Clause.to_dict"
+      },
+      "fingerprint": "380c2050986d791d067fa5a013f8e75a916ad393a8783636977fe48c68d2412c"
+    },
+    "contractledger/model.py:Finding": {
+      "contract": {
+        "clauses": [],
+        "effects": ["pure"],
+        "symbol": "contractledger/model.py:Finding"
+      },
+      "fingerprint": "a6129d6cfb7e661bf1347b22cfc737e094dbc63548cdab88f0858a080b69ae10"
+    },
+    "contractledger/model.py:Finding.to_dict": {
+      "contract": {
+        "clauses": [],
+        "effects": ["pure"],
+        "symbol": "contractledger/model.py:Finding.to_dict"
+      },
+      "fingerprint": "845ea88470b97add82996f17876a6eb5a0a92d281fbfe3afe080866b05b58cd3"
+    },
+    "contractledger/model.py:ScanResult": {
+      "contract": {
+        "clauses": [],
+        "effects": ["pure"],
+        "symbol": "contractledger/model.py:ScanResult"
+      },
+      "fingerprint": "18d7b03c463bb299603102ce085a772033073775e1271b453daf94d252b71ade"
+    },
+    "contractledger/model.py:ScanResult.ok": {
+      "contract": {
+        "clauses": [
+          {
+            "expression": "__return__ == (not any(f.level == \"error\" for f in self.findings))",
+            "kind": "post[]",
+            "raw": "post[]: __return__ == (not any(f.level == \"error\" for f in self.findings))"
+          }
+        ],
+        "effects": ["pure"],
+        "symbol": "contractledger/model.py:ScanResult.ok"
+      },
+      "fingerprint": "5d1bf33d5e213ea8d1e4bd761a7e948bfbcc5402473e411006d3c10714885767"
+    },
+    "contractledger/model.py:SymbolContract": {
+      "contract": {
+        "clauses": [],
+        "effects": ["pure"],
+        "symbol": "contractledger/model.py:SymbolContract"
+      },
+      "fingerprint": "eb7873c757f1a1c3210632e32ea97d2b889b7d1583f3bb3da97522d9028a8bf6"
+    },
+    "contractledger/model.py:SymbolContract.contract_payload": {
+      "contract": {
+        "clauses": [
+          {
+            "expression": "__return__[\"symbol\"] == self.symbol",
+            "kind": "post[]",
+            "raw": "post[]: __return__[\"symbol\"] == self.symbol"
+          }
+        ],
+        "effects": ["pure"],
+        "symbol": "contractledger/model.py:SymbolContract.contract_payload"
+      },
+      "fingerprint": "cf03e5876997f411bbdf153696f44a2e30ef92c4550970813e536d3a1ebbdbc7"
+    },
+    "contractledger/model.py:SymbolContract.has_contract": {
+      "contract": {
+        "clauses": [
+          {
+            "expression": "__return__ == bool(self.clauses or self.effects)",
+            "kind": "post[]",
+            "raw": "post[]: __return__ == bool(self.clauses or self.effects)"
+          }
+        ],
+        "effects": ["pure"],
+        "symbol": "contractledger/model.py:SymbolContract.has_contract"
+      },
+      "fingerprint": "c18d8ca28e6f6a1ff8fb0ad1637f950d82afe12dae304f67caeae8bee64cdf4e"
+    },
+    "contractledger/model.py:SymbolContract.to_dict": {
+      "contract": {
+        "clauses": [],
+        "effects": ["pure"],
+        "symbol": "contractledger/model.py:SymbolContract.to_dict"
+      },
+      "fingerprint": "f77efdd22e36bdc2e69d667331bdb79d94667f21275205e6a0231f8470869c32"
+    }
+  },
+  "schema_version": 1
+}
