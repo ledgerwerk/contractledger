@@ -1,3 +1,7 @@
+---
+name: contractledger
+description: Use ContractLedger to inspect and preserve Python behavior contracts, manage baseline drift, and verify contracted code before and after changes.
+---
 # ContractLedger agent workflow
 
 Use ContractLedger before and after modifying contracted Python behavior. Treat an approved contract as normative unless the user explicitly requests and approves a contract change.
