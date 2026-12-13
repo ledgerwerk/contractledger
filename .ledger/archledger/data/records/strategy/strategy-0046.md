@@ -9,17 +9,18 @@ section: solution_strategy
 order: 30
 version: 9
 drivers:
-- quality-0019
+  - quality-0019
 constraints:
-- constraint-0036
+  - constraint-0036
 related_adrs:
-- adr-0060
+  - adr-0060
 body_format: markdown
 source_refs:
-- path: contractledger/baseline.py
-  role: implements
-  reason: Writes the baseline only through explicit acceptance.
+  - path: contractledger/baseline.py
+    role: implements
+    reason: Writes the baseline only through explicit acceptance.
 ---
+
 ## Strategy
 
 Make baseline behavior an explicit repository policy. Manual mode remains the default and requires reviewed `baseline accept`. In opted-in managed mode, `baseline sync` is the explicit command that validates source and contracts before atomically updating the generated snapshot. Scan, check, and diff never write the baseline.

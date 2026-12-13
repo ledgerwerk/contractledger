@@ -12,33 +12,34 @@ order: 30
 version: 17
 diagram: diagram-0073
 quality_characteristics:
-- explicit approval semantics
-- repository-wide drift detection
+  - explicit approval semantics
+  - repository-wide drift detection
 tags:
-- configuration
-- baseline
+  - configuration
+  - baseline
 body_format: markdown
 source_refs:
-- path: contractledger/config.py
-  role: implements
-  reason: Loads and validates repository configuration.
-- path: contractledger/baseline.py
-  role: implements
-  reason: Compares approved contracts and writes only on explicit acceptance.
-- path: .ledger/contractledger/config.toml
-  role: documents
-  reason: Stores this repository’s ContractLedger analysis and verification settings.
-- path: .ledger/contractledger/baseline.json
-  role: documents
-  reason: Stores the approved repository-wide contract payload.
-- path: tests/test_baseline.py
-  role: validates
-  reason: Covers baseline validation and comparison behavior.
+  - path: contractledger/config.py
+    role: implements
+    reason: Loads and validates repository configuration.
+  - path: contractledger/baseline.py
+    role: implements
+    reason: Compares approved contracts and writes only on explicit acceptance.
+  - path: .ledger/contractledger/config.toml
+    role: documents
+    reason: Stores this repository’s ContractLedger analysis and verification settings.
+  - path: .ledger/contractledger/baseline.json
+    role: documents
+    reason: Stores the approved repository-wide contract payload.
+  - path: tests/test_baseline.py
+    role: validates
+    reason: Covers baseline validation and comparison behavior.
 links:
-- rel: implements
-  target: content-0025
-  reason: Baseline comparison and explicit acceptance implement this requirement.
+  - rel: implements
+    target: content-0025
+    reason: Baseline comparison and explicit acceptance implement this requirement.
 ---
+
 ## Motivation
 
 Keep repository settings and contract snapshot policy explicit, reviewable, and separate from ordinary verification.

@@ -2,6 +2,7 @@
 name: contractledger
 description: Use ContractLedger to inspect and preserve Python behavior contracts, manage baseline drift, and verify contracted code before and after changes.
 ---
+
 # ContractLedger agent workflow
 
 Use ContractLedger before and after modifying contracted Python behavior. Treat an approved contract as normative unless the user explicitly requests and approves a contract change.
@@ -34,6 +35,7 @@ Use ContractLedger before and after modifying contracted Python behavior. Treat 
 5. Run `contractledger typecheck PATH` when BasedPyright is installed.
 6. Run `contractledger verify PATH` only when CrossHair is installed and the target is appropriate for symbolic execution.
 7. Treat a CrossHair counterexample as actionable evidence. Do not describe the absence of a counterexample as proof.
+
 ## Baseline policies
 
 `[baseline].mode` defaults to `manual`. Managed mode is an explicit repository policy that treats the baseline as a generated snapshot of source contracts, not as a second approval boundary.

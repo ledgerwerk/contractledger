@@ -11,37 +11,38 @@ version: 20
 diagram_type: text
 caption: Non-importing discovery, validation, and policy-controlled baseline synchronization
 related_records:
-- block-0053
-- block-0054
-- runtime-0056
-- runtime-0057
-- strategy-0047
+  - block-0053
+  - block-0054
+  - runtime-0056
+  - runtime-0057
+  - strategy-0047
 tags: []
 body_format: markdown
 source_refs:
-- path: contractledger/cli.py
-  role: documents
-  reason: Shows ordinary check and explicit baseline command routing.
-- path: contractledger/contracts.py
-  role: documents
-  reason: Shows source decoding and AST discovery.
-- path: contractledger/baseline.py
-  role: documents
-  reason: Shows comparison and explicit atomic baseline replacement.
+  - path: contractledger/cli.py
+    role: documents
+    reason: Shows ordinary check and explicit baseline command routing.
+  - path: contractledger/contracts.py
+    role: documents
+    reason: Shows source decoding and AST discovery.
+  - path: contractledger/baseline.py
+    role: documents
+    reason: Shows comparison and explicit atomic baseline replacement.
 links:
-- rel: relates_to
-  target: block-0053
-  reason: The diagram describes this component or scenario.
-- rel: relates_to
-  target: block-0054
-  reason: The diagram describes this component or scenario.
-- rel: relates_to
-  target: runtime-0056
-  reason: The diagram describes this component or scenario.
-- rel: relates_to
-  target: runtime-0057
-  reason: The diagram describes this component or scenario.
+  - rel: relates_to
+    target: block-0053
+    reason: The diagram describes this component or scenario.
+  - rel: relates_to
+    target: block-0054
+    reason: The diagram describes this component or scenario.
+  - rel: relates_to
+    target: runtime-0056
+    reason: The diagram describes this component or scenario.
+  - rel: relates_to
+    target: runtime-0057
+    reason: The diagram describes this component or scenario.
 ---
+
 ```text
 check command
     |-- inspect requested source

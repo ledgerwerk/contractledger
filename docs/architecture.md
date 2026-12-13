@@ -15,34 +15,34 @@ ContractLedger provides a verification and contract-baseline policy surface for 
 
 ## Requirements Overview
 
-| Title | Priority | Source | Stakeholders | Quality goals |
-| --- | --- | --- | --- | --- |
-| Discover declarations without importing targets | must | ContractLedger source behavior and release-readiness handoff | content-0013, content-0014, content-0015 | quality-0017, quality-0020 |
-| Validate declaration syntax and configured public contracts | must | ContractLedger source behavior and release-readiness handoff | content-0013, content-0016 | quality-0017 |
-| Protect repository-wide baseline integrity under explicit policy | must | ContractLedger source behavior and release-readiness handoff | content-0013, content-0014, content-0016 | quality-0019 |
-| Provide deterministic JSON and exit behavior for automation | must | ContractLedger source behavior and release-readiness handoff | content-0014, content-0015 | quality-0018 |
-| Provide a human dashboard without mandatory runtime dependencies | should | ContractLedger source behavior and release-readiness handoff | content-0013, content-0016 | quality-0020, quality-0022 |
-| Delegate optional symbolic and type analysis to external tools | should | ContractLedger source behavior and release-readiness handoff | content-0013, content-0014, content-0015 | quality-0020 |
+| Title                                                            | Priority | Source                                                       | Stakeholders                             | Quality goals              |
+| ---------------------------------------------------------------- | -------- | ------------------------------------------------------------ | ---------------------------------------- | -------------------------- |
+| Discover declarations without importing targets                  | must     | ContractLedger source behavior and release-readiness handoff | content-0013, content-0014, content-0015 | quality-0017, quality-0020 |
+| Validate declaration syntax and configured public contracts      | must     | ContractLedger source behavior and release-readiness handoff | content-0013, content-0016               | quality-0017               |
+| Protect repository-wide baseline integrity under explicit policy | must     | ContractLedger source behavior and release-readiness handoff | content-0013, content-0014, content-0016 | quality-0019               |
+| Provide deterministic JSON and exit behavior for automation      | must     | ContractLedger source behavior and release-readiness handoff | content-0014, content-0015               | quality-0018               |
+| Provide a human dashboard without mandatory runtime dependencies | should   | ContractLedger source behavior and release-readiness handoff | content-0013, content-0016               | quality-0020, quality-0022 |
+| Delegate optional symbolic and type analysis to external tools   | should   | ContractLedger source behavior and release-readiness handoff | content-0013, content-0014, content-0015 | quality-0020               |
 
 ## Quality Goals
 
-| Title | Priority | Scenario |
-| --- | --- | --- |
-| Fail-closed source inspection | 1 | Given an outside-root, unreadable, invalid UTF-8, or syntactically invalid target, scan/check returns an error finding and a nonzero status. |
-| Deterministic machine output | 1 | Repeated identical JSON commands emit schema_version 1 with sorted keys and the same success or failure exit class. |
-| Explicit baseline policy semantics | 1 | Added, changed, or removed declarations make diff non-clean; acceptance and managed sync refuse to write when source or contract validation fails. |
-| Zero mandatory runtime dependencies | 1 | The project declares no mandatory runtime dependencies; CrossHair and BasedPyright are installed only through the verify extra. |
-| Typed package surface | 1 | The built wheel contains contractledger/py.typed and basedpyright contractledger passes in the release-quality job. |
-| Repository-scale simplicity | 2 | A path-scoped check validates its target and still compares the complete repository contract set with the approved baseline. |
+| Title                               | Priority | Scenario                                                                                                                                           |
+| ----------------------------------- | -------- | -------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Fail-closed source inspection       | 1        | Given an outside-root, unreadable, invalid UTF-8, or syntactically invalid target, scan/check returns an error finding and a nonzero status.       |
+| Deterministic machine output        | 1        | Repeated identical JSON commands emit schema_version 1 with sorted keys and the same success or failure exit class.                                |
+| Explicit baseline policy semantics  | 1        | Added, changed, or removed declarations make diff non-clean; acceptance and managed sync refuse to write when source or contract validation fails. |
+| Zero mandatory runtime dependencies | 1        | The project declares no mandatory runtime dependencies; CrossHair and BasedPyright are installed only through the verify extra.                    |
+| Typed package surface               | 1        | The built wheel contains contractledger/py.typed and basedpyright contractledger passes in the release-quality job.                                |
+| Repository-scale simplicity         | 2        | A path-scoped check validates its target and still compares the complete repository contract set with the approved baseline.                       |
 
 ## Stakeholders
 
-| Title | Contact | Expectations |
-| --- | --- | --- |
-| Python developer | ContractLedger developer and repository maintainer | Discover declarations without importing target modules, See actionable validation and baseline drift findings, Review the entire contract set before approval |
-| Coding agent | Agent harness operating in a source repository | Consume versioned JSON and deterministic exit codes, Inspect target declarations before and after edits, Respect manual approval and use sync only when managed mode is explicitly configured |
-| CI and release maintainer | Repository CI and release configuration | Run the supported Python matrix and static checks, Gate on contract validation and approved baseline drift, Verify release artifacts and installed version behavior |
-| Contract approver and code reviewer | Repository code review process | Review the complete contract diff and its rationale, Distinguish declaration changes from implementation changes, Retain repository review as the baseline trust boundary |
+| Title                               | Contact                                            | Expectations                                                                                                                                                                                  |
+| ----------------------------------- | -------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Python developer                    | ContractLedger developer and repository maintainer | Discover declarations without importing target modules, See actionable validation and baseline drift findings, Review the entire contract set before approval                                 |
+| Coding agent                        | Agent harness operating in a source repository     | Consume versioned JSON and deterministic exit codes, Inspect target declarations before and after edits, Respect manual approval and use sync only when managed mode is explicitly configured |
+| CI and release maintainer           | Repository CI and release configuration            | Run the supported Python matrix and static checks, Gate on contract validation and approved baseline drift, Verify release artifacts and installed version behavior                           |
+| Contract approver and code reviewer | Repository code review process                     | Review the complete contract diff and its rationale, Distinguish declaration changes from implementation changes, Retain repository review as the baseline trust boundary                     |
 
 # Architecture Constraints
 
@@ -76,8 +76,6 @@ The package supports Python 3.10 or newer. Python 3.10 uses the conditional `tom
 # Context and Scope
 
 Users invoke the CLI from a repository root. ContractLedger reads Python source and repository configuration, optionally reads or writes a local contract snapshot according to the configured manual or managed baseline policy, and emits human-readable or structured JSON output. It delegates optional checks to external CrossHair and BasedPyright processes. See `contractledger/cli.py` and `contractledger/runners.py`.
-
-
 
 ## Business Context
 
@@ -164,7 +162,7 @@ A targeted check may fail because another file changed an approved contract, whi
 ## Separate machine JSON from the human dashboard
 
 **Drivers:** quality-0018, quality-0022
-**Constraints:** 
+**Constraints:**
 **Related ADRs:** adr-0080
 
 ## Strategy
@@ -199,8 +197,6 @@ The core keeps zero mandatory runtime dependencies, while deeper checks require 
 - `contractledger/baseline.py` stores and compares approved contracts.
 - `contractledger/runners.py` invokes optional verification tools.
 - `contractledger/view.py` renders the terminal dashboard.
-
-
 
 ## Whitebox Repository workspace and local execution context
 
@@ -303,6 +299,7 @@ ContractLedger validates declarations and reports baseline drift. It does not in
 **Providers:** ContractLedger CLI
 **Consumers:** Python developers, Coding agents, CI jobs
 **Protocol:** Console arguments, stdout/stderr, schema-versioned JSON where requested, and process exit status 0, 1, or 2.
+
 ## Syntax and semantics
 
 Users invoke the `contractledger` console script or `python -m contractledger` from the intended repository root. Commands accept their documented arguments and optional source path. Structured commands can emit schema-versioned JSON on stdout; the separate `view` command renders a human dashboard.
@@ -314,8 +311,6 @@ The process exit status distinguishes success, findings, and invalid or unavaila
 # Runtime View
 
 A check loads configuration and scans the requested target. For a targeted check it also scans the repository to compare the complete configured baseline snapshot. It validates target symbols and reports source, contract, and baseline findings without changing the snapshot. In manual mode, baseline acceptance is a separate explicit approval action. In managed mode, explicit `baseline sync` validates before writing; check and diff remain read-only. See `contractledger/cli.py` and `README.md`.
-
-
 
 ## Scan and check repository contracts
 
@@ -332,8 +327,6 @@ A user explicitly selects `contractledger verify` or `contractledger typecheck`.
 # Deployment View
 
 ContractLedger is distributed as a Python package with a `contractledger` console entry point and can also run as `python -m contractledger`. Repository configuration and baseline data reside under `.ledger/contractledger/`. CI can invoke the same CLI against a checkout. See `pyproject.toml` and `README.md`.
-
-
 
 ## Local package, repository state, and CI deployment
 
@@ -411,7 +404,6 @@ Source discovery, declaration validation, manual approval and managed baseline s
 
 The implementation decisions below are recorded as ADRs and linked to the source behaviors and constraints they address. The main choices are non-importing AST discovery, explicit repository-wide baseline approval, and external opt-in symbolic/type verification. These choices do not establish implementation correctness. See the accepted ADR records and `README.md`.
 
-
 ## Use AST parsing without importing inspected modules
 
 **Document version:** 10
@@ -432,7 +424,6 @@ Discovery is predictable and avoids target import side effects, but reports synt
 
 - Import target modules: rejected because importing can execute user code and requires import-time dependencies.
 - Treat declarations as semantic proof: rejected because AST parsing cannot establish implementation correctness.
-
 
 ## Preserve manual approval with opt-in managed synchronization
 
@@ -456,7 +447,6 @@ Existing repositories retain manual approval semantics. Managed synchronization 
 - Synchronize during check: rejected because verification must remain read-only and CI must detect drift.
 - Treat managed synchronization as approval: rejected because it is deterministic bookkeeping under an explicit repository policy, not a human decision.
 
-
 ## Keep symbolic and type verification external and optional
 
 **Document version:** 10
@@ -477,7 +467,6 @@ The core install stays small and native discovery remains separate from executio
 
 - Make both tools mandatory dependencies: rejected because it expands runtime installation and dependency surface.
 - Run verifiers implicitly during scan or check: rejected because execution and trust boundaries must remain explicit.
-
 
 ## Separate machine-readable output from the human dashboard
 
@@ -504,23 +493,21 @@ The human view can evolve without becoming a compatibility surface for automatio
 
 The project emphasizes machine-readable findings, typed interfaces and repeatable verification. Repository checks include pytest, Ruff, strict BasedPyright, self-scan and baseline comparison, and release artifact validation. See `README.md` and `pyproject.toml`.
 
-
-
 ## Quality Requirements Overview
 
-| Title | Category | Measure | Scenarios |
-| --- | --- | --- | --- |
-| Non-importing, fail-closed source inspection | safety | Native scan/check parses source without importing target modules and reports unreadable, invalid UTF-8, or invalid syntax as nonzero findings. | quality-0062 |
-| Explicit repository-wide baseline integrity | integrity | Ordinary checks report drift without changing baseline bytes; accept is manual-only and sync requires explicit managed mode plus successful validation. | quality-0063 |
-| Deterministic machine-readable CLI results | interoperability | For identical repository state and configuration, repeated JSON commands return identical ordered findings and the same exit status. | quality-0064 |
+| Title                                        | Category         | Measure                                                                                                                                                 | Scenarios    |
+| -------------------------------------------- | ---------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------ |
+| Non-importing, fail-closed source inspection | safety           | Native scan/check parses source without importing target modules and reports unreadable, invalid UTF-8, or invalid syntax as nonzero findings.          | quality-0062 |
+| Explicit repository-wide baseline integrity  | integrity        | Ordinary checks report drift without changing baseline bytes; accept is manual-only and sync requires explicit managed mode plus successful validation. | quality-0063 |
+| Deterministic machine-readable CLI results   | interoperability | For identical repository state and configuration, repeated JSON commands return identical ordered findings and the same exit status.                    | quality-0064 |
 
 ## Quality Scenarios
 
-| Title | Quality | Stimulus | Response measure |
-| --- | --- | --- | --- |
-| Inspect source without executing target modules | safety | Run scan or check when a target module has top-level code that would be observable if imported. | Zero target modules are imported or executed during native discovery. |
-| Detect contract drift without changing baseline snapshots | integrity | Change a contract declaration and run check without invoking baseline accept or sync. | At least one drift entry is reported and baseline bytes are identical before and after the check. |
-| Emit deterministic machine-readable findings | interoperability | Run the same JSON-producing command repeatedly with unchanged repository state and configuration. | Two repeated runs produce identical JSON data and the same exit status for unchanged inputs. |
+| Title                                                     | Quality          | Stimulus                                                                                          | Response measure                                                                                  |
+| --------------------------------------------------------- | ---------------- | ------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------- |
+| Inspect source without executing target modules           | safety           | Run scan or check when a target module has top-level code that would be observable if imported.   | Zero target modules are imported or executed during native discovery.                             |
+| Detect contract drift without changing baseline snapshots | integrity        | Change a contract declaration and run check without invoking baseline accept or sync.             | At least one drift entry is reported and baseline bytes are identical before and after the check. |
+| Emit deterministic machine-readable findings              | interoperability | Run the same JSON-producing command repeatedly with unchanged repository state and configuration. | Two repeated runs produce identical JSON data and the same exit status for unchanged inputs.      |
 
 # Risks and Technical Debt
 
@@ -528,10 +515,10 @@ Contract syntax validation and baseline stability do not establish implementatio
 
 ## Risk Overview
 
-| Title | Severity | Probability | Mitigation | Notes |
-| --- | --- | --- | --- | --- |
-| Contract declarations may be mistaken for implementation proof | high | medium | State the limits of declaration and baseline checks in the README, contracts guide, verification guide, and security guide; keep symbolic verification explicitly separate. | ContractLedger validates declarations and compares them with an approved baseline, but neither establishes that implementation behavior satisfies those declarations. Effect metadata remains descriptive, and optional symbolic analysis is not general proof. |
-| Optional symbolic verification can execute untrusted target code | high | medium | Run symbolic verification only on trusted targets or inside an appropriate external sandbox; retain explicit opt-in invocation and security documentation. | CrossHair may execute target code during symbolic analysis, so untrusted modules can cause side effects. Invoke it only for trusted targets or inside an appropriate external sandbox. |
+| Title                                                            | Severity | Probability | Mitigation                                                                                                                                                                  | Notes                                                                                                                                                                                                                                                           |
+| ---------------------------------------------------------------- | -------- | ----------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Contract declarations may be mistaken for implementation proof   | high     | medium      | State the limits of declaration and baseline checks in the README, contracts guide, verification guide, and security guide; keep symbolic verification explicitly separate. | ContractLedger validates declarations and compares them with an approved baseline, but neither establishes that implementation behavior satisfies those declarations. Effect metadata remains descriptive, and optional symbolic analysis is not general proof. |
+| Optional symbolic verification can execute untrusted target code | high     | medium      | Run symbolic verification only on trusted targets or inside an appropriate external sandbox; retain explicit opt-in invocation and security documentation.                  | CrossHair may execute target code during symbolic analysis, so untrusted modules can cause side effects. Invoke it only for trusted targets or inside an appropriate external sandbox.                                                                          |
 
 # Glossary
 
@@ -542,10 +529,10 @@ Contract syntax validation and baseline stability do not establish implementatio
 
 See `README.md`.
 
-| Term | Definition |
-| --- | --- |
-| Contract | A documented declaration of preconditions, postconditions, exception conditions, or class invariants that ContractLedger discovers and validates syntactically. |
-| Effect | Declared metadata about intended effects. ContractLedger records the declaration but does not infer or enforce runtime effects. |
-| Approved baseline | The repository-wide contract payload explicitly approved for later comparison. A normal check does not update it. |
-| Contract drift | An added, changed, or removed contract difference between the current repository scan and the approved baseline. |
-| Finding | A structured report item describing a source, declaration, configuration, verification, or baseline result. |
+| Term              | Definition                                                                                                                                                      |
+| ----------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Contract          | A documented declaration of preconditions, postconditions, exception conditions, or class invariants that ContractLedger discovers and validates syntactically. |
+| Effect            | Declared metadata about intended effects. ContractLedger records the declaration but does not infer or enforce runtime effects.                                 |
+| Approved baseline | The repository-wide contract payload explicitly approved for later comparison. A normal check does not update it.                                               |
+| Contract drift    | An added, changed, or removed contract difference between the current repository scan and the approved baseline.                                                |
+| Finding           | A structured report item describing a source, declaration, configuration, verification, or baseline result.                                                     |

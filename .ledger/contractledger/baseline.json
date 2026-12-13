@@ -40,6 +40,14 @@
       },
       "fingerprint": "18c5ced295274dfbbad89f561269b0f498410ed9b7efa353d723c424c92248c9"
     },
+    "contractledger/baseline.py:write_snapshot": {
+      "contract": {
+        "clauses": [],
+        "effects": ["filesystem-write"],
+        "symbol": "contractledger/baseline.py:write_snapshot"
+      },
+      "fingerprint": "12ec8acd28cd4d9a0d6e7866a04550b5cee120efc9452dc4ca392121b326b01f"
+    },
     "contractledger/checks.py:validate": {
       "contract": {
         "clauses": [],
