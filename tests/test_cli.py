@@ -12,6 +12,7 @@ from contractledger.cli import (
     build_parser,
     cmd_baseline_accept,
     cmd_baseline_diff,
+    cmd_baseline_sync,
     cmd_capabilities,
     cmd_check,
     cmd_inspect,
@@ -37,7 +38,204 @@ def run_json_command(root: Path, command, **arguments):
     return status, json.loads(output.getvalue())
 
 
+def configure_baseline(root: Path, *, mode: str = "managed", require_public: bool = False) -> None:
+    path = root / ".ledger/contractledger/config.toml"
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(
+        f'''schema_version = 1
+[contracts]
+require_public = {str(require_public).lower()}
+[baseline]
+mode = "{mode}"
+''',
+        encoding="utf-8",
+    )
+
+
 class CliBaselineTests(unittest.TestCase):
+    def test_baseline_sync_parser_is_explicit(self):
+        args = build_parser().parse_args(["baseline", "sync", "--json"])
+
+        self.assertIs(args.func, cmd_baseline_sync)
+        self.assertTrue(args.json)
+
+    def test_manual_mode_refuses_baseline_sync_with_structured_error(self):
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td)
+            status, data = run_json_command(root, cmd_baseline_sync)
+
+        self.assertEqual(status, 2)
+        self.assertFalse(data["ok"])
+        self.assertEqual(data["findings"][0]["code"], "managed-baseline-disabled")
+        self.assertEqual(
+            data["findings"][0]["message"],
+            'baseline sync requires [baseline].mode = "managed"',
+        )
+
+    def test_managed_sync_creates_missing_baseline_and_skips_clean_rewrite(self):
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td)
+            configure_baseline(root)
+            (root / "module.py").write_text(contract_source("first"), encoding="utf-8")
+            first_status, first = run_json_command(root, cmd_baseline_sync)
+            baseline = root / BASELINE_PATH
+            original = baseline.read_bytes()
+            with patch("contractledger.cli.write_snapshot") as write_snapshot:
+                clean_status, clean = run_json_command(root, cmd_baseline_sync)
+                self.assertEqual(baseline.read_bytes(), original)
+
+        self.assertEqual(first_status, 0)
+        self.assertTrue(first["ok"])
+        self.assertTrue(first["updated"])
+        self.assertFalse(first["before"]["present"])
+        self.assertEqual(first["before"]["added"], ["module.py:first"])
+        self.assertTrue(first["after"]["present"])
+        self.assertTrue(first["after"]["clean"])
+        self.assertEqual(first["baseline_path"], ".ledger/contractledger/baseline.json")
+        self.assertEqual(clean_status, 0)
+        self.assertFalse(clean["updated"])
+        self.assertTrue(clean["after"]["clean"])
+        write_snapshot.assert_not_called()
+
+    def test_managed_sync_updates_added_changed_and_removed_contracts(self):
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td)
+            configure_baseline(root)
+            (root / "a.py").write_text(contract_source("first"), encoding="utf-8")
+            (root / "b.py").write_text(contract_source("removed"), encoding="utf-8")
+            self.assertEqual(run_json_command(root, cmd_baseline_sync)[0], 0)
+            (root / "a.py").write_text(
+                contract_source("first", "filesystem-read"), encoding="utf-8"
+            )
+            (root / "b.py").unlink()
+            (root / "c.py").write_text(contract_source("added"), encoding="utf-8")
+
+            status, data = run_json_command(root, cmd_baseline_sync)
+
+        self.assertEqual(status, 0)
+        self.assertTrue(data["updated"])
+        self.assertCountEqual(data["before"]["added"], ["c.py:added"])
+        self.assertCountEqual(data["before"]["changed"], ["a.py:first"])
+        self.assertCountEqual(data["before"]["removed"], ["b.py:removed"])
+        self.assertTrue(data["after"]["clean"])
+
+    def test_managed_sync_refuses_invalid_contract_without_overwriting_baseline(self):
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td)
+            configure_baseline(root)
+            source = root / "module.py"
+            source.write_text(contract_source("first"), encoding="utf-8")
+            self.assertEqual(run_json_command(root, cmd_baseline_sync)[0], 0)
+            baseline = root / BASELINE_PATH
+            original = baseline.read_bytes()
+            source.write_text(
+                'def first(value: int) -> int:\n    """post[]: value +"""\n    return value\n',
+                encoding="utf-8",
+            )
+
+            status, data = run_json_command(root, cmd_baseline_sync)
+            self.assertEqual(baseline.read_bytes(), original)
+
+        self.assertEqual(status, 1)
+        self.assertFalse(data["ok"])
+        self.assertIn("invalid-expression", {f["code"] for f in data["findings"]})
+
+    def test_managed_sync_requires_public_contracts(self):
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td)
+            configure_baseline(root, require_public=True)
+            (root / "module.py").write_text("def public_api() -> None: pass\n", encoding="utf-8")
+
+            status, data = run_json_command(root, cmd_baseline_sync)
+            self.assertFalse((root / BASELINE_PATH).exists())
+
+        self.assertEqual(status, 1)
+        self.assertFalse(data["ok"])
+        self.assertIn("missing-contract", {finding["code"] for finding in data["findings"]})
+
+    def test_managed_sync_does_not_overwrite_malformed_baseline(self):
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td)
+            configure_baseline(root)
+            (root / "module.py").write_text(contract_source("first"), encoding="utf-8")
+            baseline = root / BASELINE_PATH
+            baseline.parent.mkdir(parents=True, exist_ok=True)
+            baseline.write_bytes(b"not-json")
+            output = io.StringIO()
+            with (
+                patch("contractledger.cli._root", return_value=root),
+                patch("sys.argv", ["contractledger", "baseline", "sync", "--json"]),
+                redirect_stdout(output),
+                self.assertRaises(SystemExit) as error,
+            ):
+                main()
+            data = json.loads(output.getvalue())
+            self.assertEqual(baseline.read_bytes(), b"not-json")
+
+        self.assertEqual(error.exception.code, 1)
+        self.assertFalse(data["ok"])
+        self.assertEqual(data["findings"][0]["code"], "invalid-baseline")
+
+    def test_managed_sync_fails_closed_on_source_discovery_errors(self):
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td)
+            configure_baseline(root)
+            source = root / "module.py"
+            source.write_text(contract_source("first"), encoding="utf-8")
+            self.assertEqual(run_json_command(root, cmd_baseline_sync)[0], 0)
+            baseline = root / BASELINE_PATH
+            original = baseline.read_bytes()
+            source.write_text("def broken(:\n", encoding="utf-8")
+
+            status, data = run_json_command(root, cmd_baseline_sync)
+            self.assertEqual(baseline.read_bytes(), original)
+
+        self.assertEqual(status, 1)
+        self.assertFalse(data["ok"])
+
+    def test_managed_sync_atomic_write_failure_preserves_baseline(self):
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td)
+            configure_baseline(root)
+            source = root / "module.py"
+            source.write_text(contract_source("first"), encoding="utf-8")
+            self.assertEqual(run_json_command(root, cmd_baseline_sync)[0], 0)
+            baseline = root / BASELINE_PATH
+            original = baseline.read_bytes()
+            source.write_text(contract_source("first", "filesystem-read"), encoding="utf-8")
+            output = io.StringIO()
+            with (
+                patch("contractledger.cli._root", return_value=root),
+                patch("contractledger.baseline.os.replace", side_effect=OSError("blocked")),
+                patch("sys.argv", ["contractledger", "baseline", "sync", "--json"]),
+                redirect_stdout(output),
+                self.assertRaises(SystemExit) as error,
+            ):
+                main()
+            data = json.loads(output.getvalue())
+            self.assertEqual(baseline.read_bytes(), original)
+
+        self.assertEqual(error.exception.code, 2)
+        self.assertFalse(data["ok"])
+        self.assertEqual(data["findings"][0]["code"], "operation-failed")
+
+    def test_check_remains_read_only_after_managed_contract_drift(self):
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td)
+            configure_baseline(root)
+            source = root / "module.py"
+            source.write_text(contract_source("first"), encoding="utf-8")
+            self.assertEqual(run_json_command(root, cmd_baseline_sync)[0], 0)
+            baseline = root / BASELINE_PATH
+            original = baseline.read_bytes()
+            source.write_text(contract_source("first", "filesystem-read"), encoding="utf-8")
+
+            status, data = run_json_command(root, cmd_check, path=".")
+            self.assertEqual(baseline.read_bytes(), original)
+
+        self.assertEqual(status, 1)
+        self.assertFalse(data["ok"])
+
     def test_baseline_commands_are_not_path_scoped(self):
         parser = build_parser()
         accept_args = parser.parse_args(["baseline", "accept"])
@@ -122,6 +320,7 @@ crosshair_timeout = 10
     def test_baseline_diff_and_status_keep_repository_scope(self):
         with tempfile.TemporaryDirectory() as td:
             root = Path(td)
+            configure_baseline(root)
             (root / "a.py").write_text(
                 contract_source("first") + "def _private_helper() -> None: pass\n",
                 encoding="utf-8",
@@ -141,6 +340,7 @@ crosshair_timeout = 10
         self.assertEqual(status_status, 0)
         self.assertEqual(status_data["target"], "a.py")
         self.assertEqual(status_data["baseline_scope"], "repository")
+        self.assertEqual(status_data["baseline_mode"], "managed")
         self.assertEqual(status_data["baseline"]["changed"], ["b.py:second"])
         self.assertEqual(status_data["public_contracted"], 1)
         self.assertEqual(status_data["public_symbols"], 1)
@@ -187,6 +387,7 @@ crosshair_timeout = 10
         self.assertTrue(data["capabilities"]["class_invariants"])
         self.assertEqual(data["capabilities"]["baseline_scope"], "repository")
         self.assertTrue(data["capabilities"]["terminal_dashboard"])
+        self.assertTrue(data["capabilities"]["managed_baseline"])
 
     def test_config_and_baseline_domain_errors_are_json_and_have_exit_codes(self):
         with tempfile.TemporaryDirectory() as td:

@@ -1,6 +1,6 @@
 # Getting started
 
-Install ContractLedger from PyPI. It requires Python 3.12 or newer.
+Install ContractLedger from PyPI. It requires Python 3.10 or newer.
 
 ```bash
 python -m pip install contractledger
@@ -31,7 +31,6 @@ After a baseline exists, added, changed, or removed contracts are drift and bloc
 Create a Python module such as `example.py`:
 
 ```python
-
 def transfer(source: int, destination: int, amount: int) -> tuple[int, int]:
     """Transfer an amount between accounts.
 

@@ -1,11 +1,17 @@
+import sys
 import tempfile
 import unittest
 from pathlib import Path
 
+import contractledger.config as config_module
 from contractledger.config import CONFIG_PATH, ConfigError, load_config
 
 
 class ConfigTests(unittest.TestCase):
+    def test_toml_parser_matches_python_version(self):
+        expected = "tomli" if sys.version_info < (3, 11) else "tomllib"
+        self.assertEqual(config_module.tomllib.__name__, expected)
+
     def test_missing_config_uses_defaults(self):
         with tempfile.TemporaryDirectory() as td:
             config = load_config(Path(td))
@@ -14,6 +20,7 @@ class ConfigTests(unittest.TestCase):
         self.assertIn("tests", config.exclude)
         self.assertFalse(config.require_public)
         self.assertEqual(config.crosshair_timeout, 10)
+        self.assertEqual(config.baseline_mode, "manual")
 
     def test_valid_config_is_loaded(self):
         with tempfile.TemporaryDirectory() as td:
@@ -41,6 +48,19 @@ crosshair_timeout = 4
         self.assertTrue(config.require_public)
         self.assertEqual(config.crosshair_timeout, 4)
 
+    def test_explicit_baseline_modes_are_loaded(self):
+        for mode in ("manual", "managed"):
+            with self.subTest(mode=mode), tempfile.TemporaryDirectory() as td:
+                root = Path(td)
+                path = root / CONFIG_PATH
+                path.parent.mkdir(parents=True)
+                path.write_text(
+                    f'schema_version = 1\n[baseline]\nmode = "{mode}"\n',
+                    encoding="utf-8",
+                )
+
+                self.assertEqual(load_config(root).baseline_mode, mode)
+
     def test_wrong_schema_and_section_types_are_rejected(self):
         invalid_configs = [
             ("schema_version = 2\n", "Unsupported config schema_version"),
@@ -55,6 +75,10 @@ crosshair_timeout = 4
             (
                 "schema_version = 1\nverification = 1\n",
                 r"\[verification\] must be a TOML table",
+            ),
+            (
+                "schema_version = 1\nbaseline = 1\n",
+                r"\[baseline\] must be a TOML table",
             ),
         ]
         with tempfile.TemporaryDirectory() as td:
@@ -83,6 +107,18 @@ crosshair_timeout = 4
             (
                 "schema_version = 1\n[verification]\ncrosshair_timeout = 1.5\n",
                 "crosshair_timeout",
+            ),
+            (
+                "schema_version = 1\n[baseline]\nmode = 1\n",
+                "baseline.mode must be",
+            ),
+            (
+                "schema_version = 1\n[baseline]\nmode = true\n",
+                "baseline.mode must be",
+            ),
+            (
+                'schema_version = 1\n[baseline]\nmode = "automatic"\n',
+                "baseline.mode must be",
             ),
         ]
         with tempfile.TemporaryDirectory() as td:

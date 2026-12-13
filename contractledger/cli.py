@@ -8,7 +8,7 @@ import sys
 from pathlib import Path
 
 from . import __version__
-from .baseline import BaselineError
+from .baseline import BASELINE_PATH, BaselineError, write_snapshot
 from .baseline import accept as accept_baseline
 from .baseline import diff as diff_baseline
 from .baseline import load as load_baseline
@@ -121,7 +121,11 @@ def cmd_check(args: argparse.Namespace) -> int:
                 f"{finding.level.upper()} {finding.code} {finding.symbol or ''}: {finding.message}"
             )
         if baseline is None:
-            print("INFO no approved baseline; run: contractledger baseline accept")
+            print(
+                "INFO no baseline; run: contractledger baseline sync"
+                if config.baseline_mode == "managed"
+                else "INFO no approved baseline; run: contractledger baseline accept"
+            )
         print("OK" if not errors else f"FAILED ({len(errors)} error(s))")
     return 0 if not errors else 1
 
@@ -196,6 +200,7 @@ def _status_data(path: str | None) -> tuple[dict[str, object], DashboardData]:
         "findings": [finding.to_dict() for finding in findings],
         "baseline_present": baseline is not None,
         "baseline_scope": "repository",
+        "baseline_mode": config.baseline_mode,
         "baseline": baseline_data,
     }
     dashboard = DashboardData(
@@ -224,6 +229,7 @@ def cmd_status(args: argparse.Namespace) -> int:
     else:
         print(f"ContractLedger {dashboard.version}")
         print(f"Target: {dashboard.target}")
+        print(f"Baseline mode: {data['baseline_mode']}")
         coverage = (
             dashboard.public_contracted / dashboard.public_symbols
             if dashboard.public_symbols
@@ -271,8 +277,108 @@ def cmd_baseline_accept(args: argparse.Namespace) -> int:
     return 0
 
 
+def cmd_baseline_sync(args: argparse.Namespace) -> int:
+    root = _root()
+    config = load_config(root)
+    if config.baseline_mode != "managed":
+        data = _error_data(
+            "managed-baseline-disabled",
+            'baseline sync requires [baseline].mode = "managed"',
+        )
+        if args.json:
+            _json(data)
+        else:
+            print(
+                "ERROR managed-baseline-disabled: sync requires managed mode",
+                file=sys.stderr,
+            )
+        return 2
+
+    scan_result = discover(root, root, config)
+    findings = list(scan_result.findings)
+    if not scan_result.ok:
+        data = {
+            "schema_version": 1,
+            "ok": False,
+            "findings": [finding.to_dict() for finding in findings],
+        }
+        if args.json:
+            _json(data)
+        else:
+            for finding in findings:
+                print(f"{finding.level.upper()} {finding.code}: {finding.message}", file=sys.stderr)
+        return 1
+
+    validation_findings = validate(list(scan_result.symbols), config)
+    findings.extend(validation_findings)
+    if any(finding.level == "error" for finding in validation_findings):
+        data = {
+            "schema_version": 1,
+            "ok": False,
+            "findings": [finding.to_dict() for finding in findings],
+        }
+        if args.json:
+            _json(data)
+        else:
+            for finding in findings:
+                print(f"{finding.level.upper()} {finding.code}: {finding.message}", file=sys.stderr)
+        return 1
+
+    before_baseline = load_baseline(root)
+    before_diff = diff_baseline(root, scan_result.symbols)
+    before = {
+        "present": before_baseline is not None,
+        **before_diff.to_dict(),
+        "clean": before_baseline is not None and before_diff.clean,
+    }
+    updated = before_baseline is None or not before_diff.clean
+    if updated:
+        write_snapshot(root, scan_result.symbols)
+
+    after_baseline = load_baseline(root)
+    after_diff = diff_baseline(root, scan_result.symbols)
+    after = {
+        "present": after_baseline is not None,
+        **after_diff.to_dict(),
+        "clean": after_baseline is not None and after_diff.clean,
+    }
+    if not after["clean"]:
+        findings.append(
+            Finding(
+                "error",
+                "baseline-sync-not-clean",
+                None,
+                "Baseline synchronization did not produce a clean diff",
+            )
+        )
+
+    ok = bool(after["clean"]) and not any(finding.level == "error" for finding in findings)
+    data = {
+        "schema_version": 1,
+        "ok": ok,
+        "mode": "managed",
+        "baseline_path": BASELINE_PATH.as_posix(),
+        "updated": updated,
+        "before": before,
+        "after": after,
+        "findings": [finding.to_dict() for finding in findings],
+    }
+    if args.json:
+        _json(data)
+    else:
+        print(f"{'updated' if updated else 'already clean'} {BASELINE_PATH.as_posix()}")
+        if not ok:
+            for finding in findings:
+                if finding.level == "error":
+                    print(
+                        f"{finding.level.upper()} {finding.code}: {finding.message}",
+                        file=sys.stderr,
+                    )
+    return 0 if ok else 1
+
+
 def cmd_baseline_diff(args: argparse.Namespace) -> int:
-    root, _, scan_result = _scan(None)
+    root, config, scan_result = _scan(None)
     if not scan_result.ok:
         data = {
             "schema_version": 1,
@@ -286,7 +392,11 @@ def cmd_baseline_diff(args: argparse.Namespace) -> int:
                 print(f"{finding.level.upper()} {finding.code}: {finding.message}")
         return 1
     if load_baseline(root) is None:
-        message = "No approved baseline. Run: contractledger baseline accept"
+        message = (
+            "No baseline. Run: contractledger baseline sync"
+            if config.baseline_mode == "managed"
+            else "No approved baseline. Run: contractledger baseline accept"
+        )
         if args.json:
             _json(_error_data("baseline-not-found", message))
         else:
@@ -329,6 +439,7 @@ def cmd_capabilities(args: argparse.Namespace) -> int:
         "effects_metadata": True,
         "effect_inference": False,
         "baseline_protection": True,
+        "managed_baseline": True,
         "baseline_scope": "repository",
         "crosshair": "external_optional",
         "basedpyright": "external_optional",
@@ -381,6 +492,9 @@ def build_parser() -> argparse.ArgumentParser:
     p.set_defaults(func=cmd_capabilities)
     baseline = sub.add_parser("baseline")
     bsub = baseline.add_subparsers(dest="baseline_command", required=True)
+    p = bsub.add_parser("sync")
+    p.add_argument("--json", action="store_true")
+    p.set_defaults(func=cmd_baseline_sync)
     p = bsub.add_parser("accept")
     p.set_defaults(func=cmd_baseline_accept)
     p = bsub.add_parser("diff")

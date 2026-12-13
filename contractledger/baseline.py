@@ -42,7 +42,7 @@ def current_contracts(symbols: Iterable[SymbolContract]) -> dict[str, dict[str, 
     return result
 
 
-def accept(root: Path, symbols: Iterable[SymbolContract]) -> Path:
+def write_snapshot(root: Path, symbols: Iterable[SymbolContract]) -> Path:
     """Effects:
     filesystem-write"""
     path = root / BASELINE_PATH
@@ -74,6 +74,12 @@ def accept(root: Path, symbols: Iterable[SymbolContract]) -> Path:
         if temporary_path is not None:
             temporary_path.unlink(missing_ok=True)
     return path
+
+
+def accept(root: Path, symbols: Iterable[SymbolContract]) -> Path:
+    """Effects:
+    filesystem-write"""
+    return write_snapshot(root, symbols)
 
 
 def load(root: Path) -> dict[str, Any] | None:

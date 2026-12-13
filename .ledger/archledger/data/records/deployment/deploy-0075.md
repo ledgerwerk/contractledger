@@ -9,37 +9,35 @@ section: deployment_view
 level: 1
 parent: null
 order: 10
-version: 9
+version: 10
 environment: local development and CI
 maps_building_blocks:
-  - block-0050
-  - block-0052
-  - block-0055
+- block-0050
+- block-0052
+- block-0055
 body_format: markdown
 source_refs:
-  - path: pyproject.toml
-    role: implements
-    reason:
-      Defines Python support, wheel/sdist packaging, console entry point, and
-      optional extras.
-  - path: .github/workflows/tests.yml
-    role: validates
-    reason: Runs supported Python CI lanes and local repository gates.
-  - path: .ledger/contractledger/config.toml
-    role: documents
-    reason: Stores repository-specific configuration for local execution.
-  - path: docs/release.md
-    role: documents
-    reason: Describes local release readiness and maintainer-only publication boundaries.
+- path: pyproject.toml
+  role: implements
+  reason: Defines Python support, wheel/sdist packaging, console entry point, and
+    optional extras.
+- path: .github/workflows/tests.yml
+  role: validates
+  reason: Runs supported Python CI lanes and local repository gates.
+- path: .ledger/contractledger/config.toml
+  role: documents
+  reason: Stores repository-specific configuration for local execution.
+- path: docs/release.md
+  role: documents
+  reason: Describes local release readiness and maintainer-only publication boundaries.
 links:
-  - rel: relates_to
-    target: block-0050
-    reason: The package is deployed into the local repository and CI environment.
+- rel: relates_to
+  target: block-0050
+  reason: The package is deployed into the local repository and CI environment.
 ---
-
 ## Environment
 
-ContractLedger is distributed as a Python wheel and source distribution for Python 3.12 and newer. Users can invoke the `contractledger` console entry point or `python -m contractledger` from a local repository checkout.
+ContractLedger is distributed as a Python wheel and source distribution for Python 3.10 and newer. Python 3.10 installs the conditional `tomli` dependency; Python 3.11 and newer use `tomllib` from the standard library. Users can invoke the `contractledger` console entry point or `python -m contractledger` from a local repository checkout.
 
 ## Repository state
 

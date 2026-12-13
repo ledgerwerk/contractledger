@@ -1,6 +1,6 @@
 # ContractLedger
 
-> Status: 0.1.x alpha. Requires Python 3.12 or newer.
+> Status: 0.1.x alpha. Requires Python 3.10 or newer.
 
 ContractLedger turns Python docstring contracts into a reviewable, repository-approved contract surface for developers, coding agents, and CI. It discovers declarations without importing target modules, validates them, protects an explicitly approved repository-wide baseline, and can delegate deeper analysis to CrossHair and BasedPyright. Native JSON commands emit versioned machine-readable output (`schema_version: 1`) and deterministic exit codes.
 
@@ -27,14 +27,21 @@ contractledger check --json
 contractledger view
 ```
 
-Review the complete contract set before accepting a baseline. Acceptance is an explicit human approval action, not an automatic way to clear a failing check:
+`[baseline].mode` defaults to `"manual"`. In manual mode, review the complete contract set before accepting a baseline. Acceptance is an explicit human approval action, not an automatic way to clear a failing check:
 
 ```bash
 contractledger baseline accept
 contractledger baseline diff --json
 ```
 
-`check` and `baseline diff` are blocking gates. `status` and `view` report baseline drift but are observational, not approval gates.
+Repositories may explicitly opt into managed synchronization:
+
+```toml
+[baseline]
+mode = "managed"
+```
+
+In managed mode, run `contractledger baseline sync --json` after intentional contract changes. Sync validates source and contracts before atomically updating the generated snapshot. It refuses invalid source, invalid contracts, or a malformed baseline. It is not approval. `check` and `baseline diff` remain read-only in both modes, so CI detects drift without repairing it.
 
 ## Contract example
 
@@ -52,7 +59,7 @@ ContractLedger syntax-checks declarations but does not execute them during nativ
 
 ## What it does not prove
 
-A clean baseline means the approved **contract declaration** has not changed. It does not mean the implementation has not changed and does not establish semantic correctness. `Effects:` declarations are metadata: ContractLedger does not infer or enforce them. CrossHair can execute analyzed code, so use it only on trusted targets or inside an appropriate external sandbox. No counterexample is not proof.
+A clean baseline means source contracts match the stored contract snapshot. In manual mode the snapshot is approved; in managed mode it is generated under repository policy. A clean baseline does not mean the implementation has not changed and does not establish semantic correctness. `Effects:` declarations are metadata: ContractLedger does not infer or enforce them. CrossHair can execute analyzed code, so use it only on trusted targets or inside an appropriate external sandbox. No counterexample is not proof.
 
 ## Documentation
 

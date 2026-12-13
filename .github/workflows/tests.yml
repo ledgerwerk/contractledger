@@ -12,7 +12,7 @@ jobs:
     strategy:
       matrix:
         os: [ubuntu-latest, windows-latest, macos-latest]
-        python-version: ["3.12", "3.13"]
+        python-version: ["3.10", "3.11", "3.12", "3.13"]
     steps:
     - uses: actions/checkout@v4
       env:
@@ -64,3 +64,19 @@ jobs:
         run: contractledger check --json
       - name: Verify the approved repository baseline
         run: contractledger baseline diff --json
+  typecheck:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        python-version: ["3.10", "3.11", "3.12", "3.13"]
+    steps:
+      - uses: actions/checkout@v4
+        env:
+          GIT_DEFAULT_HASH: sha256
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python-version }}
+      - name: Install type checker
+        run: python -m pip install -e . basedpyright 'tomli>=2.0'
+      - name: Run BasedPyright for supported Python version
+        run: basedpyright --level error --pythonversion ${{ matrix.python-version }} --pythonpath "$(python -c 'import sys; print(sys.executable)')" contractledger

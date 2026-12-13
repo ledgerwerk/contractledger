@@ -4,11 +4,15 @@ Use ContractLedger before and after modifying contracted Python behavior. Treat 
 
 ## Before editing
 
-1. Run `contractledger baseline diff --json`.
-2. If the baseline is missing or drifted, stop and report that state. Do not edit contracts or accept a baseline to hide it.
-3. Locate the symbol with `contractledger scan PATH --json`.
-4. Inspect it with `contractledger inspect PATH:QUALNAME --json`.
-5. Review the approved preconditions, postconditions, invariants, raises declarations, and effects.
+1. Run `contractledger status --json` and read `baseline_mode`.
+2. Run `contractledger baseline diff --json`.
+3. If the baseline is clean, continue.
+4. If the baseline is missing or drifted:
+   - manual mode: stop and report the drift. Continue only after the user reviews and approves the contract set.
+   - managed mode: inspect the drift and run `contractledger baseline sync --json` only when source discovery and contract validation are clean. If synchronization fails, inspect and fix the source or baseline problem first. Do not overwrite a malformed baseline.
+5. Locate the symbol with `contractledger scan PATH --json`.
+6. Inspect it with `contractledger inspect PATH:QUALNAME --json`.
+7. Review its preconditions, postconditions, invariants, raises declarations, and effects.
 
 ## While editing
 
@@ -20,19 +24,27 @@ Use ContractLedger before and after modifying contracted Python behavior. Treat 
 ## After editing
 
 1. Run `contractledger check PATH --json`.
-2. Run `contractledger baseline diff --json`. This is repository-wide even when `check` targets one path.
-3. Run `contractledger typecheck PATH` when BasedPyright is installed.
-4. Run `contractledger verify PATH` only when CrossHair is installed and the target is appropriate for symbolic execution.
-5. Treat a CrossHair counterexample as actionable evidence. Do not describe the absence of a counterexample as proof.
+2. In managed mode, inspect any findings. If source discovery and contract validation are clean, run `contractledger baseline sync --json`; no user baseline approval prompt is needed.
+3. Run `contractledger check PATH --json` again and `contractledger baseline diff --json`. Require a clean check and `clean: true`.
+4. In manual mode, preserve the existing explicit approval workflow. Do not accept a changed baseline without user review and approval.
+5. Run `contractledger typecheck PATH` when BasedPyright is installed.
+6. Run `contractledger verify PATH` only when CrossHair is installed and the target is appropriate for symbolic execution.
+7. Treat a CrossHair counterexample as actionable evidence. Do not describe the absence of a counterexample as proof.
+## Baseline policies
 
-## Baseline acceptance
+`[baseline].mode` defaults to `manual`. Managed mode is an explicit repository policy that treats the baseline as a generated snapshot of source contracts, not as a second approval boundary.
+
+### Manual mode
 
 `contractledger baseline accept` changes the repository's normative approved contract set.
 
 - Never run it automatically to clear a failing check or diff.
-- Accept an initial baseline only after its contracts have been reviewed and the user has approved that contract set.
-- Accept a changed baseline only when the contract change itself is intentional and approved.
+- Accept an initial or changed baseline only after the user reviews and approves that contract set.
 - After acceptance, rerun `contractledger baseline diff --json` and require `clean: true`.
+
+### Managed mode
+
+Use `contractledger baseline sync --json` after intentional contract changes. Sync validates source and contracts before writing, refuses malformed baselines, and verifies the resulting diff. It is not approval, and it does not change Taskledger's user-only plan approval gate.
 
 ## CrossHair safety
 

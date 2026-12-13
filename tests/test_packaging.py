@@ -13,7 +13,7 @@ from pathlib import Path
 from packaging.utils import parse_wheel_filename
 
 ROOT = Path(__file__).resolve().parents[1]
-DIST_DIR = ROOT / "dist"
+DIST_DIR = Path(os.environ.get("CONTRACTLEDGER_DIST_DIR", ROOT / "dist"))
 
 
 class WheelSmokeTest(unittest.TestCase):
@@ -46,6 +46,14 @@ class WheelSmokeTest(unittest.TestCase):
             metadata = Parser().parsestr(archive.read(metadata_path).decode("utf-8"))
             version = metadata["Version"]
             self.assertEqual(metadata["Name"], "contractledger")
+            self.assertEqual(metadata["Requires-Python"], ">=3.10")
+            requirements = metadata.get_all("Requires-Dist", [])
+            self.assertTrue(
+                any(
+                    requirement.startswith("tomli>=2.0; python_version <")
+                    for requirement in requirements
+                )
+            )
             self.assertEqual(metadata["License-Expression"], "Apache-2.0")
             self.assertTrue(any(name.endswith(".dist-info/licenses/LICENSE") for name in names))
 
@@ -62,7 +70,7 @@ class WheelSmokeTest(unittest.TestCase):
             clean_env = os.environ.copy()
             clean_env.pop("PYTHONPATH", None)
             subprocess.run(
-                [str(python), "-m", "pip", "install", "--no-deps", str(wheel)],
+                [str(python), "-m", "pip", "install", str(wheel)],
                 cwd=smoke_root,
                 env=clean_env,
                 check=True,

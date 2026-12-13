@@ -3,28 +3,27 @@ schema_version: 4
 id: strategy-0046
 kind: strategy
 type: strategy_item
-title: Require explicit approval before replacing the baseline
+title: Use explicit baseline policy with managed synchronization
 status: accepted
 section: solution_strategy
 order: 30
-version: 7
+version: 9
 drivers:
-  - quality-0019
+- quality-0019
 constraints:
-  - constraint-0036
+- constraint-0036
 related_adrs:
-  - adr-0060
+- adr-0060
 body_format: markdown
 source_refs:
-  - path: contractledger/baseline.py
-    role: implements
-    reason: Writes the baseline only through explicit acceptance.
+- path: contractledger/baseline.py
+  role: implements
+  reason: Writes the baseline only through explicit acceptance.
 ---
-
 ## Strategy
 
-Treat baseline acceptance as an explicit command after full contract review; verification commands report drift and never update the baseline.
+Make baseline behavior an explicit repository policy. Manual mode remains the default and requires reviewed `baseline accept`. In opted-in managed mode, `baseline sync` is the explicit command that validates source and contracts before atomically updating the generated snapshot. Scan, check, and diff never write the baseline.
 
 ## Trade-offs
 
-The approver must perform an additional review step, but accidental contract approval cannot be hidden inside a passing check.
+Manual mode retains its human review boundary. Managed mode avoids duplicating approval where another workflow already governs behavior changes, while preserving drift detection and fail-closed validation.
