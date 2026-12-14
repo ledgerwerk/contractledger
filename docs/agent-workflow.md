@@ -6,8 +6,9 @@ This page explains the repository agent procedure described by [`skills/contract
 
 ```bash
 contractledger baseline diff --json
-contractledger scan PATH --json
-contractledger inspect PATH:QUALNAME --json
+contractledger scan --summary --json
+contractledger scan PATH --public --behavior --json
+contractledger inspect SYMBOL --signature --json
 ```
 
 Check the approved state and inspect the target declaration before editing. If the baseline is missing or drifted, report it. Do not silently approve a new baseline.
@@ -18,9 +19,10 @@ Check the approved state and inspect the target declaration before editing. If t
 contractledger check PATH --json
 contractledger baseline diff --json
 contractledger typecheck PATH
+contractledger verify PATH --plan --json
 ```
 
-`check` validates the target and compares the complete repository baseline, even when `PATH` is narrow. `baseline diff` is the explicit approval/drift gate. Run type checking when BasedPyright is installed. Run CrossHair only when the target is trusted and symbolic analysis is appropriate.
+`check` validates the target and compares the complete repository baseline, even when `PATH` is narrow. `baseline diff` is the explicit approval/drift gate. Run type checking when BasedPyright is installed. The verifier plan is an AST-only preflight and does not invoke CrossHair. Use `--pure-only` to select explicitly pure behavioral declarations; this metadata is not proof of purity or safety. Run CrossHair only when the target is trusted and symbolic analysis is appropriate.
 
 ## Intentional contract changes
 

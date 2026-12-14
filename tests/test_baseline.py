@@ -6,7 +6,14 @@ import unittest
 from pathlib import Path
 from unittest.mock import patch
 
-from contractledger.baseline import BASELINE_PATH, BaselineError, accept, diff, load
+from contractledger.baseline import (
+    BASELINE_PATH,
+    BaselineError,
+    accept,
+    current_contracts,
+    diff,
+    load,
+)
 from contractledger.config import Config
 from contractledger.contracts import discover
 
@@ -39,7 +46,7 @@ class BaselineTests(unittest.TestCase):
                 self.assertEqual(replace.call_args.args[0].parent, path.parent)
                 self.assertEqual(replace.call_args.args[1], path)
             first_bytes = path.read_bytes()
-            self.assertEqual(json.loads(first_bytes)["schema_version"], 1)
+            self.assertEqual(json.loads(first_bytes)["schema_version"], 2)
 
             accept(root, symbols)
 
@@ -77,7 +84,7 @@ class BaselineTests(unittest.TestCase):
         cases = [
             ("not-json", "invalid-baseline"),
             ([], "invalid-baseline"),
-            ({"schema_version": 2, "contracts": {}}, "unsupported-baseline-schema"),
+            ({"schema_version": 3, "contracts": {}}, "unsupported-baseline-schema"),
             ({"schema_version": 1, "contracts": []}, "invalid-baseline"),
             (
                 {
@@ -144,6 +151,53 @@ class BaselineTests(unittest.TestCase):
                         load(root)
                     self.assertEqual(raised.exception.code, expected_code)
 
+    def test_schema2_requires_all_categories_and_valid_fingerprints(self):
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td)
+            path = root / BASELINE_PATH
+            path.parent.mkdir(parents=True)
+            symbols = {
+                "module.py:first": {
+                    "definition": "module.py:first",
+                    "behavior": {"fingerprint": hashlib.sha256(b"[]").hexdigest(), "payload": []},
+                    "effects": {"fingerprint": hashlib.sha256(b"[]").hexdigest(), "payload": []},
+                }
+            }
+            path.write_text(
+                json.dumps(
+                    {
+                        "schema_version": 2,
+                        "mode": "names",
+                        "protect_signatures": False,
+                        "symbols": symbols,
+                    }
+                ),
+                encoding="utf-8",
+            )
+            with self.assertRaises(BaselineError) as raised:
+                load(root)
+            self.assertEqual(raised.exception.code, "invalid-baseline")
+
+            symbols["module.py:first"]["signature"] = None
+            symbols["module.py:first"]["behavior"] = {
+                "fingerprint": "0" * 64,
+                "payload": [],
+            }
+            path.write_text(
+                json.dumps(
+                    {
+                        "schema_version": 2,
+                        "mode": "names",
+                        "protect_signatures": False,
+                        "symbols": symbols,
+                    }
+                ),
+                encoding="utf-8",
+            )
+            with self.assertRaises(BaselineError) as raised:
+                load(root)
+            self.assertEqual(raised.exception.code, "baseline-fingerprint-invalid")
+
     def test_diff_reports_added_changed_and_removed_contracts(self):
         with tempfile.TemporaryDirectory() as td:
             root = Path(td)
@@ -179,6 +233,201 @@ def added() -> None:
             self.assertEqual(result.added, ["module.py:added"])
             self.assertEqual(result.changed, ["module.py:first"])
             self.assertEqual(result.removed, ["module.py:removed"])
+
+    def test_schema1_migrates_deterministically_to_schema2(self):
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td)
+            (root / "module.py").write_text(
+                'def first() -> None:\n    """Effects:\n        pure"""\n',
+                encoding="utf-8",
+            )
+            symbols = scan(root)
+            path = root / BASELINE_PATH
+            path.parent.mkdir(parents=True)
+            path.write_text(
+                json.dumps({"schema_version": 1, "contracts": current_contracts(symbols)}),
+                encoding="utf-8",
+            )
+
+            self.assertEqual(load(root)["schema_version"], 1)
+            self.assertTrue(diff(root, symbols, CONFIG).clean)
+            accept(root, symbols, CONFIG)
+            migrated = path.read_bytes()
+            self.assertEqual(json.loads(migrated)["schema_version"], 2)
+            accept(root, symbols, CONFIG)
+
+            self.assertEqual(path.read_bytes(), migrated)
+
+    def test_schema1_does_not_claim_signature_protection(self):
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td)
+            (root / "module.py").write_text(
+                """def first(value: int = 1) -> int:
+    return value
+""",
+                encoding="utf-8",
+            )
+            symbols = scan(root)
+            path = root / BASELINE_PATH
+            path.parent.mkdir(parents=True)
+            path.write_text(
+                json.dumps({"schema_version": 1, "contracts": current_contracts(symbols)}),
+                encoding="utf-8",
+            )
+            config = Config(
+                include=(),
+                exclude=(),
+                require_public=False,
+                crosshair_timeout=10,
+                protect_signatures=True,
+            )
+
+            result = diff(root, symbols, config)
+
+            self.assertTrue(result.signature_protection_changed)
+            self.assertEqual(result.signature_changed, [])
+            self.assertFalse(result.clean)
+
+    def test_export_retarget_has_its_own_drift_category(self):
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td)
+            package = root / "pkg"
+            package.mkdir()
+            (package / "__init__.py").write_text(
+                """from .api import action as exposed
+__all__ = ['exposed']
+""",
+                encoding="utf-8",
+            )
+            (package / "api.py").write_text(
+                '''def action(value: int = 1) -> int:
+    """Effects:
+        pure"""
+    return value
+''',
+                encoding="utf-8",
+            )
+            config = Config(
+                include=(),
+                exclude=(),
+                require_public=False,
+                crosshair_timeout=10,
+                public_mode="exports",
+                public_modules=("pkg",),
+                protect_signatures=True,
+            )
+            first = discover(root, root, config)
+            accept(root, first.symbols, config, first.exports)
+
+            (package / "service.py").write_text(
+                '''def action(value: int = 1) -> int:
+    """Effects:
+        pure"""
+    return value
+''',
+                encoding="utf-8",
+            )
+            (package / "__init__.py").write_text(
+                """from .service import action as exposed
+__all__ = ['exposed']
+""",
+                encoding="utf-8",
+            )
+            second = discover(root, root, config)
+            result = diff(root, second.symbols, config, second.exports)
+
+            self.assertEqual(result.api_retargeted, ["pkg:exposed"])
+            self.assertEqual(result.api_added, [])
+            self.assertEqual(result.api_removed, [])
+
+    def test_signature_protection_ignores_body_edits_and_reports_signature_edits(self):
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td)
+            source = root / "module.py"
+            source.write_text(
+                """def first(value: int = 1) -> int:
+    return value
+""",
+                encoding="utf-8",
+            )
+            config = Config(
+                include=(),
+                exclude=(),
+                require_public=False,
+                crosshair_timeout=10,
+                protect_signatures=True,
+            )
+            first = discover(root, root, config)
+            accept(root, first.symbols, config, first.exports)
+
+            source.write_text(
+                """def first(value: int = 1) -> int:
+    return value + 1
+""",
+                encoding="utf-8",
+            )
+            body_edit = discover(root, root, config)
+            self.assertTrue(diff(root, body_edit.symbols, config).clean)
+
+            source.write_text(
+                """def first(value: int = 2) -> int:
+    return value + 1
+""",
+                encoding="utf-8",
+            )
+            signature_edit = discover(root, root, config)
+            result = diff(root, signature_edit.symbols, config)
+
+            self.assertEqual(result.signature_changed, ["module.py:first"])
+            self.assertEqual(result.behavior_changed, [])
+            self.assertEqual(result.effects_changed, [])
+
+    def test_behavior_and_effect_drift_are_separate(self):
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td)
+            source = root / "module.py"
+            source.write_text(
+                '''def first(value: int):
+    """pre: value > 0
+
+    Effects:
+        pure"""
+    return value
+''',
+                encoding="utf-8",
+            )
+            symbols = scan(root)
+            accept(root, symbols, CONFIG)
+
+            source.write_text(
+                '''def first(value: int):
+    """pre: value >= 0
+
+    Effects:
+        pure"""
+    return value
+''',
+                encoding="utf-8",
+            )
+            behavior_edit = scan(root)
+            behavior_diff = diff(root, behavior_edit, CONFIG)
+            self.assertEqual(behavior_diff.behavior_changed, ["module.py:first"])
+            self.assertEqual(behavior_diff.effects_changed, [])
+            accept(root, behavior_edit, CONFIG)
+
+            source.write_text(
+                '''def first(value: int):
+    """pre: value >= 0
+
+    Effects:
+        filesystem-read"""
+    return value
+''',
+                encoding="utf-8",
+            )
+            effects_diff = diff(root, scan(root), CONFIG)
+            self.assertEqual(effects_diff.behavior_changed, [])
+            self.assertEqual(effects_diff.effects_changed, ["module.py:first"])
 
 
 if __name__ == "__main__":

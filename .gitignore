@@ -43,6 +43,8 @@ htmlcov/
 .coverage
 .coverage.*
 .cache
+.ledger/contractledger-cache/
+.ledger/archledger/data/source-state.json.reset-*.bak
 nosetests.xml
 coverage.xml
 *.cover

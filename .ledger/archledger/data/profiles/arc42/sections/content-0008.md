@@ -7,8 +7,8 @@ section: cross_cutting_concepts
 title: Cross-cutting Concepts
 order: 80
 status: accepted
-version: 2
+version: 3
 body_format: markdown
 ---
 
-Contracts use PEP 316-style preconditions, postconditions, exception declarations and class invariants. Effects are declared metadata, not inferred or enforced behavior. JSON output and exit codes support automation. Source scanning fails closed when targets cannot be inspected or parsed. See `README.md`.
+ContractLedger tracks public exports, canonical callable signatures, behavior clauses, and effects metadata as separate parts of the declared contract surface. Conservative AST checks may report directly evidenced purity contradictions but do not perform complete effect inference or enforce runtime behavior. JSON output and exit codes support automation. Source scanning fails closed when targets cannot be inspected or parsed. See `README.md`.

@@ -7,15 +7,19 @@ section: building_block_view
 title: Building Block View
 order: 50
 status: accepted
-version: 2
+version: 3
 body_format: markdown
 ---
 
 - `contractledger/cli.py` orchestrates commands and output.
-- `contractledger/contracts.py` discovers symbols and parses contracts.
+- `contractledger/contracts.py` discovers declarations and parses clauses.
+- `contractledger/exports.py` resolves statically declared public exports.
+- `contractledger/signatures.py` records canonical callable signatures.
+- `contractledger/effects.py` validates effect metadata and collects conservative purity facts.
 - `contractledger/checks.py` validates discovered declarations.
-- `contractledger/model.py` defines shared result models.
+- `contractledger/model.py` defines shared contract and result models.
 - `contractledger/config.py` loads repository configuration.
 - `contractledger/baseline.py` stores and compares approved contracts.
+- `contractledger/scan_cache.py` maintains disposable per-file scan results.
 - `contractledger/runners.py` invokes optional verification tools.
 - `contractledger/view.py` renders the terminal dashboard.

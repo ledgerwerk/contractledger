@@ -6,7 +6,12 @@ import sys
 from pathlib import Path
 
 
-def run_crosshair(target: Path, timeout: int) -> int:
+def run_crosshair(
+    target: Path,
+    timeout: int,
+    *,
+    targets: tuple[str, ...] | list[str] | None = None,
+) -> int:
     executable = shutil.which("crosshair")
     if executable is None:
         print(
@@ -15,15 +20,14 @@ def run_crosshair(target: Path, timeout: int) -> int:
             file=sys.stderr,
         )
         return 2
-    return subprocess.call(
-        [
-            executable,
-            "check",
-            "--analysis_kind=PEP316",
-            f"--per_condition_timeout={timeout}",
-            str(target),
-        ]
-    )
+    command = [
+        executable,
+        "check",
+        "--analysis_kind=PEP316",
+        f"--per_condition_timeout={timeout}",
+    ]
+    command.extend(targets if targets is not None else [str(target)])
+    return subprocess.call(command)
 
 
 def run_basedpyright(target: Path) -> int:

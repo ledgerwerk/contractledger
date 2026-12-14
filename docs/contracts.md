@@ -1,6 +1,6 @@
 # Contract language
 
-This page is the v0.1 reference for declarations discovered in Python docstrings. ContractLedger parses Python source with the AST and does not import inspected modules during native discovery or `check`.
+This page describes declarations discovered in Python docstrings. ContractLedger parses Python source with the AST and does not import inspected modules during native discovery, validation, or preflight planning.
 
 ## Function and method clauses
 
@@ -35,15 +35,11 @@ Effects:
     pure
 ```
 
-or:
+The standard vocabulary also includes `filesystem-read`, `filesystem-write`, `network-read`, `network-write`, `system-time`, `system-random`, `process-io`, `process-identity`, `process-execution`, `process-state`, `process-exit`, `environment-read`, `environment-write`, `python-state`, `console-read`, `console-write`, `callback-execution`, `in-memory-mutation`, `dynamic-import`, and `cache`.
 
-```text
-Effects:
-    filesystem-read
-    filesystem-write
-```
+`[effects].mode` selects `warn` (the default) or `strict` handling for unknown and noncanonical names. Projects can add kebab-case names with `[effects].allow`. Aliases such as `random` and `process_exec` are reported as noncanonical and should be replaced by their canonical names. `pure` cannot be combined with another effect.
 
-In v0.1, effect values are arbitrary declaration strings. Duplicate values are deduplicated while preserving their first occurrence. `pure` cannot be combined with another effect. Effects are not inferred or enforced. They are protected by the approved baseline, whose fingerprint covers the declaration payload, not implementation semantics.
+Effects remain declaration metadata. ContractLedger does not infer a complete effect set or enforce declared effects. It reports only conservative contradictions supported by direct AST evidence, such as a pure method mutating `self` or a pure function writing a global. Selected known effectful calls produce warnings. These checks are not a sandbox and do not prove purity. Effects are independently represented in the schema-2 baseline.
 
 ## Validation and findings
 
@@ -55,12 +51,20 @@ In v0.1, effect values are arbitrary declaration strings. Duplicate values are d
 
 ## Public symbols
 
-With `contracts.require_public = true`, public means:
+With `contracts.public_mode = "names"` (the default), public means:
 
 - a top-level class or function whose name does not start with `_`;
 - a method of a public class whose name does not start with `_`.
 
-Nested functions and classes inside functions are not public API. A nested class directly inside a public class is public when its name and enclosing class names are public. Members under a private class are not public. The check is based on discovered names, not runtime exports or `__all__`.
+Nested functions and classes inside functions are not public API. A nested class directly inside a public class is public when its name and enclosing class names are public. Members under a private class are not public. With `contracts.require_public = true`, each discovered public symbol must contain at least one behavior clause or effects declaration.
+
+## Static public exports
+
+Set `contracts.public_mode = "exports"` and configure one or more `contracts.public_modules` patterns to model the exported API. ContractLedger statically parses literal `__all__` declarations and import aliases, then resolves in-repository re-exports without importing target modules. Cycles, dynamic `__all__`, unresolved imports, and missing configured modules produce findings. Export identities and their resolved definitions are distinct baseline identities. Use `scan --public` to select this configured public surface.
+
+## Callable signatures
+
+ContractLedger captures canonical AST signatures for functions, methods, and constructors. Signature data includes parameter names and kinds, defaults, annotations, return annotation, and relevant decorators. Formatting changes do not alter the canonical signature. In `public_mode = "exports"`, signature protection defaults to enabled. In names mode, opt in with `contracts.protect_signatures = true`. Signatures are stored separately from behavior and effects, so body-only changes are not signature drift.
 
 ## What the baseline means
 

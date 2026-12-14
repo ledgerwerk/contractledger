@@ -7,11 +7,12 @@ title: Effect
 status: accepted
 section: glossary
 order: 20
-version: 8
+version: 10
 term: Effect
 definition:
-  Declared metadata about intended effects. ContractLedger records the declaration
-  but does not infer or enforce runtime effects.
+  Declared metadata about intended effects. ContractLedger validates effect
+  names and may report limited, directly evidenced purity contradictions from the
+  AST. It does not provide complete effect inference or enforce runtime behavior.
 body_format: markdown
 source_refs:
   - path: docs/contracts.md
@@ -25,4 +26,4 @@ links:
 
 ## Definition
 
-Declared metadata about intended effects. ContractLedger records the declaration but does not infer or enforce runtime effects.
+Declared metadata about intended effects. ContractLedger validates effect names and may report limited, directly evidenced purity contradictions from the AST. It does not provide complete effect inference or enforce runtime behavior.

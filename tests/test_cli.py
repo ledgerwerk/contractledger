@@ -16,7 +16,9 @@ from contractledger.cli import (
     cmd_capabilities,
     cmd_check,
     cmd_inspect,
+    cmd_scan,
     cmd_status,
+    cmd_verify,
     cmd_view,
     main,
 )
@@ -58,6 +60,113 @@ class CliBaselineTests(unittest.TestCase):
 
         self.assertIs(args.func, cmd_baseline_sync)
         self.assertTrue(args.json)
+
+    def test_scan_summary_is_bounded_deterministic_and_details_remain_available(self):
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td)
+            for index in range(100):
+                (root / f"module_{index:03}.py").write_text(
+                    f"def function_{index}() -> int:\n    return {index}\n",
+                    encoding="utf-8",
+                )
+
+            def scan_summary() -> tuple[int, str]:
+                output = io.StringIO()
+                with patch("contractledger.cli._root", return_value=root), redirect_stdout(output):
+                    status = cmd_scan(
+                        SimpleNamespace(path=None, json=True, summary=True, symbols=False)
+                    )
+                return status, output.getvalue()
+
+            status, summary_output = scan_summary()
+            repeated_status, repeated_output = scan_summary()
+            detailed_status, detailed = run_json_command(root, cmd_scan, path=None)
+            explicit_status, explicit = run_json_command(
+                root, cmd_scan, path=None, summary=True, symbols=True
+            )
+
+        self.assertEqual(status, 0)
+        self.assertEqual(repeated_status, 0)
+        self.assertEqual(summary_output, repeated_output)
+        self.assertLess(len(summary_output), 1000)
+        summary = json.loads(summary_output)
+        self.assertEqual(summary["summary"]["symbols"], 100)
+        self.assertNotIn("symbols", summary)
+        self.assertNotIn("findings", summary)
+        self.assertEqual(detailed_status, 0)
+        self.assertEqual(len(detailed["symbols"]), 100)
+        self.assertEqual(explicit_status, 0)
+        self.assertEqual(len(explicit["symbols"]), 100)
+
+    def test_scan_summary_and_symbol_options_are_available(self):
+        args = build_parser().parse_args(["scan", "--summary", "--symbols", "--json"])
+
+        self.assertTrue(args.summary)
+        self.assertTrue(args.symbols)
+        self.assertTrue(args.json)
+
+    def test_scan_filters_select_public_behavior_and_effects(self):
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td)
+            (root / "module.py").write_text(
+                '''def public_behavior() -> int:
+    """post[]: __return__ >= 0"""
+    return 1
+
+def public_effects() -> None:
+    """Effects:
+        pure"""
+    return None
+
+def _private_behavior() -> int:
+    """post[]: __return__ > 0"""
+    return 1
+
+def plain() -> None:
+    return None
+''',
+                encoding="utf-8",
+            )
+            public_status, public = run_json_command(root, cmd_scan, path=None, public=True)
+            behavior_status, behavior = run_json_command(root, cmd_scan, path=None, behavior=True)
+            effects_status, effects = run_json_command(root, cmd_scan, path=None, effects=True)
+            empty_status, empty = run_json_command(
+                root, cmd_scan, path=None, behavior=True, effects=True
+            )
+
+        self.assertEqual(public_status, 0)
+        self.assertEqual(
+            {symbol["qualname"] for symbol in public["symbols"]},
+            {"public_behavior", "public_effects", "plain"},
+        )
+        self.assertEqual(behavior_status, 0)
+        self.assertEqual(
+            {symbol["qualname"] for symbol in behavior["symbols"]},
+            {"public_behavior", "_private_behavior"},
+        )
+        self.assertEqual(effects_status, 0)
+        self.assertEqual([symbol["qualname"] for symbol in effects["symbols"]], ["public_effects"])
+        self.assertEqual(empty_status, 0)
+        self.assertEqual(empty["summary"]["symbols"], 0)
+        self.assertEqual(empty["symbols"], [])
+
+    def test_scan_and_inspect_filter_options_parse(self):
+        scan_args = build_parser().parse_args(
+            ["scan", "--public", "--behavior", "--effects", "--json"]
+        )
+        inspect_args = build_parser().parse_args(
+            ["inspect", "module.py:function", "--signature", "--json"]
+        )
+        exports_args = build_parser().parse_args(
+            ["inspect", "module.py:function", "--exports", "--json"]
+        )
+
+        self.assertTrue(scan_args.public)
+        self.assertTrue(scan_args.behavior)
+        self.assertTrue(scan_args.effects)
+        self.assertTrue(inspect_args.signature)
+        self.assertTrue(inspect_args.json)
+        self.assertTrue(exports_args.exports)
 
     def test_manual_mode_refuses_baseline_sync_with_structured_error(self):
         with tempfile.TemporaryDirectory() as td:
@@ -281,7 +390,7 @@ class CliBaselineTests(unittest.TestCase):
         self.assertFalse(data["ok"])
         self.assertEqual(
             {finding["code"] for finding in data["findings"]},
-            {"baseline-added", "baseline-changed", "baseline-removed"},
+            {"baseline-added", "baseline-effects-changed", "baseline-removed"},
         )
         self.assertCountEqual(data["baseline"]["added"], ["c.py:added"])
         self.assertCountEqual(data["baseline"]["changed"], ["a.py:first"])
@@ -337,15 +446,58 @@ crosshair_timeout = 10
 
         self.assertEqual(diff_status, 1)
         self.assertEqual(diff_data["changed"], ["b.py:second"])
+        self.assertEqual(diff_data["baseline_schema_version"], 2)
+        self.assertFalse(diff_data["signature_protection_available"])
         self.assertEqual(status_status, 0)
         self.assertEqual(status_data["target"], "a.py")
         self.assertEqual(status_data["baseline_scope"], "repository")
         self.assertEqual(status_data["baseline_mode"], "managed")
         self.assertEqual(status_data["baseline"]["changed"], ["b.py:second"])
+        self.assertEqual(status_data["baseline"]["schema_version"], 2)
+        self.assertFalse(status_data["baseline"]["signature_protection_available"])
         self.assertEqual(status_data["public_contracted"], 1)
         self.assertEqual(status_data["public_symbols"], 1)
         self.assertEqual(status_data["public_contract_coverage"], 1.0)
+        self.assertEqual(status_data["public_declaration_coverage"], 1.0)
+        self.assertEqual(status_data["public_effect_coverage"], 1.0)
+        self.assertEqual(status_data["public_behavior_contracts"], 0)
+        self.assertEqual(status_data["public_behavior_coverage"], 0.0)
+        self.assertEqual(status_data["all_symbol_effect_coverage"], 0.5)
+        self.assertEqual(status_data["all_symbol_behavior_coverage"], 0.0)
         self.assertEqual(status_data["all_symbol_contract_coverage"], 0.5)
+
+    def test_quality_audit_is_nonblocking_and_tracks_invariants_and_effects_only(self):
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td)
+            (root / "module.py").write_text(
+                '''class EffectsOnly:
+    """Effects:
+        pure"""
+
+def effects_only() -> None:
+    """Effects:
+        pure"""
+    return None
+
+def behavior_contract() -> None:
+    """post[]: __return__ is None"""
+    return None
+''',
+                encoding="utf-8",
+            )
+
+            status, data = run_json_command(root, cmd_status, path=None)
+
+        self.assertEqual(status, 0)
+        self.assertTrue(data["ok"])
+        self.assertEqual(data["classes"], 1)
+        self.assertEqual(data["classes_with_invariants"], 0)
+        self.assertEqual(data["class_invariant_coverage"], 0.0)
+        self.assertEqual(data["public_effects_only_declarations"], 2)
+        self.assertEqual(data["public_effects_only_coverage"], 2 / 3)
+        self.assertEqual(data["public_api_functions_without_behavior"], 1)
+        self.assertEqual(data["public_postconditions_without_return"], 0)
+        self.assertEqual(data["quality_audit"]["public_classes_without_invariants"], 1)
 
     def test_inspect_success_and_unknown_symbol_use_json_envelopes(self):
         with tempfile.TemporaryDirectory() as td:
@@ -360,6 +512,61 @@ crosshair_timeout = 10
         self.assertEqual(success_status, 0)
         self.assertTrue(success["ok"])
         self.assertEqual(success["symbol"]["symbol"], "module.py:first")
+        self.assertEqual(missing_status, 2)
+        self.assertFalse(missing["ok"])
+        self.assertEqual(missing["findings"][0]["code"], "unknown-symbol")
+
+    def test_inspect_returns_focused_signature_and_export_data(self):
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td)
+            api = root / "pkg/api.py"
+            implementation = root / "pkg/impl.py"
+            api.parent.mkdir()
+            api.write_text(
+                'from .impl import _function as public_func\n__all__ = ["public_func"]\n',
+                encoding="utf-8",
+            )
+            implementation.write_text(
+                "def _function(value: int = 2) -> int:\n    return value\n",
+                encoding="utf-8",
+            )
+            config_path = root / ".ledger/contractledger/config.toml"
+            config_path.parent.mkdir(parents=True)
+            config_path.write_text(
+                'schema_version = 1\n[contracts]\npublic_mode = "exports"\n'
+                'public_modules = ["pkg.api"]\n',
+                encoding="utf-8",
+            )
+            public_scan_status, public_scan = run_json_command(
+                root, cmd_scan, path=None, public=True
+            )
+            signature_status, signature = run_json_command(
+                root,
+                cmd_inspect,
+                symbol="pkg.api:public_func",
+                signature=True,
+            )
+            exports_status, exports = run_json_command(
+                root,
+                cmd_inspect,
+                symbol="pkg.api:public_func",
+                exports=True,
+            )
+            missing_status, missing = run_json_command(
+                root,
+                cmd_inspect,
+                symbol="pkg.api:missing",
+                exports=True,
+            )
+
+        self.assertEqual(public_scan_status, 0)
+        self.assertEqual([symbol["qualname"] for symbol in public_scan["symbols"]], ["_function"])
+        self.assertEqual(signature_status, 0)
+        self.assertEqual(signature["symbol"], "pkg/impl.py:_function")
+        self.assertEqual(signature["signature"]["parameters"][0]["kind"], "positional_or_keyword")
+        self.assertEqual(exports_status, 0)
+        self.assertEqual(exports["exports"][0]["symbol"], "pkg.api:public_func")
+        self.assertEqual(exports["definition"], "pkg/impl.py:_function")
         self.assertEqual(missing_status, 2)
         self.assertFalse(missing["ok"])
         self.assertEqual(missing["findings"][0]["code"], "unknown-symbol")
@@ -441,7 +648,7 @@ crosshair_timeout = 10
         rendered = output.getvalue()
         self.assertEqual(status, 0)
         self.assertIn("ContractLedger", rendered)
-        self.assertIn("Public contracts", rendered)
+        self.assertIn("Public surface", rendered)
         self.assertIn("CLEAN", rendered)
         self.assertIn("No validation findings.", rendered)
         self.assertNotIn(chr(27), rendered)
@@ -490,6 +697,88 @@ class VerifyTimeoutParserTests(unittest.TestCase):
                     parser.parse_args(["verify", "--timeout", value])
             self.assertEqual(error.exception.code, 2)
 
+    def test_verify_preflight_lists_candidates_without_running_crosshair(self):
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td)
+            (root / "module.py").write_text(
+                '''def pure_contract() -> int:
+    """post[]: __return__ >= 0
+
+    Effects:
+        pure"""
+    return 1
+
+def effectful_contract() -> int:
+    """post[]: __return__ >= 0
+
+    Effects:
+        filesystem-read"""
+    return 1
+
+def unclassified_contract() -> int:
+    """post[]: __return__ >= 0"""
+    return 1
+
+def plain() -> None:
+    return None
+''',
+                encoding="utf-8",
+            )
+            with patch("contractledger.cli.run_crosshair") as run_crosshair:
+                status, data = run_json_command(root, cmd_verify, path=None, plan=True)
+
+        run_crosshair.assert_not_called()
+        self.assertEqual(status, 0)
+        self.assertEqual(data["counts"], {"eligible": 1, "skipped": 2, "clause_less": 1})
+        self.assertEqual(data["eligible"][0]["symbol"], "module.py:pure_contract")
+        self.assertEqual(
+            {item["reason"] for item in data["skipped"]},
+            {"non-pure-effects", "effects-not-declared"},
+        )
+        self.assertEqual(data["clause_less"][0]["symbol"], "module.py:plain")
+
+    def test_pure_only_execution_passes_only_explicitly_pure_targets(self):
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td)
+            (root / "module.py").write_text(
+                '''def pure_contract() -> int:
+    """post[]: __return__ >= 0
+
+    Effects:
+        pure"""
+    return 1
+
+def effectful_contract() -> int:
+    """post[]: __return__ >= 0
+
+    Effects:
+        filesystem-read"""
+    return 1
+''',
+                encoding="utf-8",
+            )
+            with (
+                patch("contractledger.cli._root", return_value=root),
+                patch("contractledger.cli.run_crosshair", return_value=0) as run_crosshair,
+            ):
+                status = cmd_verify(
+                    SimpleNamespace(path=None, timeout=7, pure_only=True, plan=False)
+                )
+
+        self.assertEqual(status, 0)
+        run_crosshair.assert_called_once_with(
+            root,
+            7,
+            targets=[f"{root / 'module.py'}:1"],
+        )
+
+    def test_verify_plan_options_parse(self):
+        args = build_parser().parse_args(["verify", "module.py", "--pure-only", "--plan", "--json"])
+
+        self.assertTrue(args.pure_only)
+        self.assertTrue(args.plan)
+        self.assertTrue(args.json)
+
 
 class OptionalRunnerHintTests(unittest.TestCase):
     def assert_missing_tool_hint(self, runner, *arguments):
@@ -520,6 +809,17 @@ class DashboardRenderingTests(unittest.TestCase):
             contracted=5,
             public_symbols=4,
             public_contracted=4,
+            public_behavior=1,
+            public_effects=4,
+            behavior=2,
+            effects=5,
+            classes=3,
+            classes_with_invariants=1,
+            public_classes=2,
+            public_classes_with_invariants=1,
+            public_effects_only=2,
+            public_api_functions_without_behavior=3,
+            public_postconditions_without_return=1,
             validation_errors=0,
             validation_warnings=0,
             findings=(),
@@ -531,7 +831,10 @@ class DashboardRenderingTests(unittest.TestCase):
         lines = rendered.splitlines()
 
         self.assertIn("READY", rendered)
-        self.assertIn("Public contracts", rendered)
+        self.assertIn("Public surface", rendered)
+        self.assertIn("Quality audit (non-blocking)", rendered)
+        self.assertIn("Class invariants", rendered)
+        self.assertIn("Effects only", rendered)
         self.assertIn("100.0%", rendered)
         self.assertIn("No validation findings.", rendered)
         self.assertTrue(all(len(line) <= 72 for line in lines))

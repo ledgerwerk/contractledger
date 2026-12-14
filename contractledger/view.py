@@ -25,9 +25,20 @@ class DashboardData:
     findings: tuple[Finding, ...]
     baseline_present: bool
     baseline_clean: bool | None
+    public_behavior: int = 0
+    public_effects: int = 0
+    behavior: int = 0
+    effects: int = 0
     baseline_added: tuple[str, ...] = ()
     baseline_changed: tuple[str, ...] = ()
     baseline_removed: tuple[str, ...] = ()
+    classes: int = 0
+    classes_with_invariants: int = 0
+    public_classes: int = 0
+    public_classes_with_invariants: int = 0
+    public_effects_only: int = 0
+    public_api_functions_without_behavior: int = 0
+    public_postconditions_without_return: int = 0
 
 
 class _Palette:
@@ -160,14 +171,40 @@ def render_dashboard(data: DashboardData, *, width: int = 96, color: bool = Fals
     lines.append(
         _box_line(f"Target: {data.target}    State: {state}  {palette.dim(reason)}", inner)
     )
-    lines.append(_section("Coverage", width))
+    lines.append(_section("Public surface", width))
+    for label, numerator, denominator in (
+        ("Declarations", data.public_contracted, data.public_symbols),
+        ("Effects", data.public_effects, data.public_symbols),
+        ("Behavior clauses", data.public_behavior, data.public_symbols),
+        ("Class invariants", data.public_classes_with_invariants, data.public_classes),
+    ):
+        lines.append(_box_line(_coverage_line(label, numerator, denominator), inner))
+    lines.append(_section("All definitions", width))
+    for label, numerator, denominator in (
+        ("Declarations", data.contracted, data.symbols),
+        ("Effects", data.effects, data.symbols),
+        ("Behavior clauses", data.behavior, data.symbols),
+        ("Class invariants", data.classes_with_invariants, data.classes),
+    ):
+        lines.append(_box_line(_coverage_line(label, numerator, denominator), inner))
+    lines.append(_section("Quality audit (non-blocking)", width))
     lines.append(
         _box_line(
-            _coverage_line("Public contracts", data.public_contracted, data.public_symbols),
+            _coverage_line("Effects only", data.public_effects_only, data.public_symbols), inner
+        )
+    )
+    lines.append(
+        _box_line(
+            f"API functions without behavior: {data.public_api_functions_without_behavior}",
             inner,
         )
     )
-    lines.append(_box_line(_coverage_line("All symbols", data.contracted, data.symbols), inner))
+    lines.append(
+        _box_line(
+            f"Postconditions without __return__: {data.public_postconditions_without_return}",
+            inner,
+        )
+    )
     lines.append(_section("Validation", width))
     validation_state = (
         palette.green("clean")

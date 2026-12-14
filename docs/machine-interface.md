@@ -1,6 +1,6 @@
 # Machine interface
 
-This page documents ContractLedger's JSON interface for coding agents and CI. JSON uses `schema_version: 1` and is emitted with sorted keys and indentation. The versioned envelope is not a promise of backwards-compatible field stability across every 0.1.x release.
+This page documents ContractLedger's JSON interface for coding agents and CI. Native command envelopes use `schema_version: 1` and are emitted with sorted keys and indentation. The envelope version is distinct from the contract baseline schema. Fields may be added within the envelope version; command-specific output modes are described below.
 
 ## Exit codes
 
@@ -8,132 +8,103 @@ This page documents ContractLedger's JSON interface for coding agents and CI. JS
 - `1`: source, contract, or baseline verification failure;
 - `2`: invocation, configuration, environment, or optional-tool problem.
 
-`verify` and `typecheck` delegate output and exit status to external tools, except that a missing optional tool returns 2.
+`verify` and `typecheck` normally delegate output and exit status to external tools. `verify --plan --json` is a native preflight response and does not invoke CrossHair.
 
-## Representative responses
+## Scan output
 
-### `scan --json`
+`scan --json` includes detailed symbol records and findings. `scan --summary --json` omits those arrays and returns aggregate counts with finding counts by code. `--symbols` can be combined with `--summary` to include detailed records. The `--public`, `--behavior`, and `--effects` filters can be combined and select their intersection.
 
 ```json
 {
-  "schema_version": 1,
+  "finding_counts": {
+    "by_code": {},
+    "errors": 0,
+    "warnings": 0
+  },
   "ok": true,
-  "symbols": [],
-  "findings": [],
-  "summary": { "contracted": 0, "symbols": 0 }
+  "schema_version": 1,
+  "summary": {
+    "behavior_contracts": 1,
+    "contracted": 1,
+    "declarations": 1,
+    "effect_declarations": 1,
+    "exports": 0,
+    "filters": {
+      "behavior": false,
+      "effects": false,
+      "public": false
+    },
+    "finding_count": 0,
+    "symbols": 1
+  }
 }
 ```
 
-### `check --json`
+Without `--summary`, the response also contains `symbols` and `findings`. Each symbol includes declaration, behavior, effects, canonical signature, purity facts, and source-location data where available. In export mode, `--public` selects declarations resolved from the configured public module surface. The per-file AST cache is disposable and does not change JSON semantics.
+
+## Check output
+
+A successful `check --json` response has `ok: true`, a `findings` array, and a `baseline` summary or null when no baseline exists. Baseline drift categories include public API additions/removals/retargeting, protected signature changes, behavior changes, and effects changes. `check PATH` still compares the complete repository baseline.
 
 ```json
 {
-  "schema_version": 1,
-  "ok": true,
+  "baseline": null,
   "findings": [],
-  "baseline": null
+  "ok": true,
+  "schema_version": 1
 }
 ```
 
-`baseline` is null when no approved baseline exists. A check can still pass without one if source and declarations validate.
+## Focused inspection
 
-### `inspect SYMBOL --json`
-
-A successful response has `ok: true` and a `symbol` object containing the discovered declaration, clauses, effects, source location, and annotation data. An unknown symbol has `ok: false`, a structured finding, and exit code 2.
+`inspect SYMBOL --json` returns a full symbol record. Use `--signature` for just the symbol identity and canonical signature, or `--exports` for resolved public export identities. These focused flags are mutually exclusive. In export mode, an identity such as `pkg.api:make` can be supplied as `SYMBOL`.
 
 ```json
 {
-  "schema_version": 1,
   "ok": true,
-  "symbol": {
-    "symbol": "example.py:transfer",
-    "path": "example.py",
-    "qualname": "transfer",
+  "schema_version": 1,
+  "signature": {
+    "decorators": [],
     "kind": "function",
-    "is_public": true,
-    "parameters": ["amount"],
-    "annotated_parameters": ["amount"],
-    "return_annotated": true,
-    "clauses": [],
-    "effects": [],
-    "docstring_present": true,
-    "source_hash": "<sha256>",
-    "has_contract": false,
-    "lineno": 1,
-    "end_lineno": 2
-  }
+    "parameters": [
+      {
+        "annotation": "Name(id='int', ctx=Load())",
+        "default": null,
+        "kind": "positional_or_keyword",
+        "name": "amount"
+      }
+    ],
+    "return_annotation": "Name(id='int', ctx=Load())"
+  },
+  "symbol": "example.py:transfer"
 }
 ```
 
-### `status --json`
+An unknown symbol has `ok: false`, a structured `unknown-symbol` finding, and exit code 2.
 
-```json
-{
-  "schema_version": 1,
-  "ok": true,
-  "target": ".",
-  "symbols": 0,
-  "contracted": 0,
-  "public_symbols": 0,
-  "public_contracted": 0,
-  "contract_coverage": 1.0,
-  "public_contract_coverage": 1.0,
-  "all_symbol_contract_coverage": 1.0,
-  "validation_errors": 0,
-  "validation_warnings": 0,
-  "findings": [],
-  "baseline_present": false,
-  "baseline_scope": "repository",
-  "baseline": null
-}
-```
+## Status and quality audit
 
-`status` is observational: it reports drift but does not make drift a blocking baseline-approval result.
+`status --json` reports coverage, validation findings, public surface mode, and repository-wide baseline state. It includes a `quality_audit` object with non-blocking counts such as classes without invariants, effects-only declarations, public API functions without behavior, and postconditions without `__return__`. Audit counts do not affect `ok` or the command exit status.
 
-### `baseline diff --json`
+## Verification preflight
 
-```json
-{
-  "schema_version": 1,
-  "ok": true,
-  "clean": true,
-  "added": [],
-  "changed": [],
-  "removed": []
-}
-```
+`verify PATH --plan --json` reports `eligible`, `skipped`, and `clause_less` records and counts. Eligible symbols have behavior clauses and exactly the declared effect `pure`. Skipped behavior declarations either have non-pure effects or no effects declaration. Clause-less declarations are listed separately. The plan reads source through AST discovery, does not import inspected modules, and does not invoke CrossHair.
 
-### `capabilities --json`
+`verify PATH --pure-only` sends only eligible declarations to CrossHair using source file and line targets. This is metadata-based selection, not proof of purity or safety. Default `verify PATH` remains a path-wide external invocation.
 
-```json
-{
-  "schema_version": 1,
-  "ok": true,
-  "capabilities": {
-    "ast_discovery": true,
-    "fail_closed_discovery": true,
-    "pep316_contracts": true,
-    "class_invariants": true,
-    "effects_metadata": true,
-    "effect_inference": false,
-    "baseline_protection": true,
-    "baseline_scope": "repository",
-    "crosshair": "external_optional",
-    "basedpyright": "external_optional",
-    "json": true,
-    "terminal_dashboard": true,
-    "incremental_dependency_graph": false
-  }
-}
-```
+## Baselines
+
+The JSON envelope remains schema 1. The file `.ledger/contractledger/baseline.json` has its own schema version. Schema 2 separates public identity, resolved definition, optional signature, behavior, and effects. Schema-1 baselines remain readable but provide no signature or export-identity guarantee. See [Approved baselines](baselines.md) for migration and trust semantics.
 
 ## Fields to rely on
 
-Use `schema_version` to select the interface version, `ok` for command-level success where present, and command-specific documented fields such as `findings`, baseline drift lists, and coverage counts. Do not parse `view` or infer baseline approval from `status.ok`.
+Use `schema_version` to select the CLI envelope, `ok` for command-level success where present, and documented command-specific fields such as `findings`, baseline drift categories, scan summaries, verifier plan lists, and coverage counts. Do not parse `view` output or infer baseline approval from `status.ok`.
 
 ## Recommended agent gates
 
 ```bash
+contractledger status --json
 contractledger check PATH --json
 contractledger baseline diff --json
+contractledger scan --summary --json
 ```

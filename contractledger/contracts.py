@@ -5,10 +5,15 @@ import hashlib
 import inspect
 import os
 import stat
+from dataclasses import replace
 from pathlib import Path
 
 from .config import Config
-from .model import Clause, Finding, ScanResult, SymbolContract
+from .effects import analyze_purity
+from .exports import ModuleExports, parse_module_exports, resolve_public_exports
+from .model import Clause, ExportContract, Finding, ScanResult, SymbolContract
+from .scan_cache import ScanCache
+from .signatures import signature_from_ast
 
 CLAUSE_PREFIXES = ("pre:", "inv:", "raises:")
 
@@ -20,7 +25,7 @@ def _parse_clause(line: str) -> Clause | None:
             return Clause(prefix[:-1], stripped[len(prefix) :].strip(), stripped)
     if stripped.startswith("post") and ":" in stripped:
         head, expression = stripped.split(":", 1)
-        if head == "post" or (head.startswith("post[") and head.endswith("]")):
+        if head == "post" or head.startswith(("post[", "post ")):
             return Clause(head, expression.strip(), stripped)
     return None
 
@@ -122,6 +127,16 @@ class _Visitor(ast.NodeVisitor):
                 return_annotated=node.returns is not None,
                 clauses=clauses,
                 effects=effects,
+                signature=signature_from_ast(
+                    node,
+                    is_method=bool(self.stack and self.stack[-1][1] == "class"),
+                ),
+                purity_facts=analyze_purity(
+                    node,
+                    receiver_name=(
+                        "self" if node.name != "__init__" and "self" in _arg_names(node) else None
+                    ),
+                ),
                 docstring_present=ast.get_docstring(node, clean=False) is not None,
                 source_hash=_hash_node(node),
             )
@@ -149,9 +164,16 @@ class _Visitor(ast.NodeVisitor):
                 source_hash=_hash_node(node),
             )
         )
+        class_index = len(self.symbols) - 1
         self.stack.append((node.name, "class"))
         self.generic_visit(node)
         self.stack.pop()
+        members = {symbol.qualname: symbol for symbol in self.symbols[class_index + 1 :]}
+        constructor = members.get(f"{qualname}.__init__") or members.get(f"{qualname}.__new__")
+        if constructor is not None and constructor.signature is not None:
+            self.symbols[class_index] = replace(
+                self.symbols[class_index], signature=constructor.signature
+            )
 
     def visit_FunctionDef(self, node: ast.FunctionDef) -> None:
         self._record_function(node)
@@ -177,13 +199,78 @@ def _included(rel: Path, config: Config) -> bool:
     return any(rel_posix == p or rel_posix.startswith(p.rstrip("/") + "/") for p in config.include)
 
 
+def _scan_file(
+    path: Path,
+    relpath: str,
+    config: Config,
+    cache: ScanCache,
+) -> tuple[tuple[SymbolContract, ...], ModuleExports | None, Finding | None]:
+    try:
+        source = path.read_text(encoding="utf-8")
+    except UnicodeDecodeError as exc:
+        cache.invalidate_path(relpath)
+        return (
+            (),
+            None,
+            Finding(
+                "error",
+                "source-unreadable",
+                None,
+                f"{relpath}: invalid UTF-8 source: {exc}",
+            ),
+        )
+    except OSError as exc:
+        cache.invalidate_path(relpath)
+        return (
+            (),
+            None,
+            Finding(
+                "error",
+                "source-unreadable",
+                None,
+                f"{relpath}: {exc.strerror or str(exc)}",
+            ),
+        )
+
+    content_hash = hashlib.sha256(source.encode("utf-8")).hexdigest()
+    cached_file = cache.get(relpath, content_hash)
+    if cached_file is not None and (
+        config.public_mode != "exports" or cached_file.surface is not None
+    ):
+        return cached_file.symbols, cached_file.surface, None
+
+    try:
+        tree = ast.parse(source, filename=str(path))
+    except SyntaxError as exc:
+        cache.invalidate_path(relpath)
+        return (
+            (),
+            None,
+            Finding(
+                "error",
+                "source-syntax-error",
+                None,
+                f"{relpath}:{exc.lineno or 1}: {exc.msg}",
+            ),
+        )
+
+    visitor = _Visitor(relpath)
+    visitor.visit(tree)
+    symbols = tuple(visitor.symbols)
+    surface = parse_module_exports(relpath, source) if config.public_mode == "exports" else None
+    cache.set(relpath, content_hash, symbols, surface)
+    return symbols, surface, None
+
+
 def discover(root: Path, target: Path, config: Config) -> ScanResult:
     """Discover classes and functions from Python source without importing it.
 
     Fail with findings when a target or source file cannot be inspected or parsed.
 
     Effects:
-        filesystem-read"""
+        filesystem-read
+        filesystem-write
+        cache"""
     root = root.resolve()
     target = target.resolve()
     findings: list[Finding] = []
@@ -281,6 +368,11 @@ def discover(root: Path, target: Path, config: Config) -> ScanResult:
         )
 
     symbols: list[SymbolContract] = []
+    surfaces: list[ModuleExports] = []
+    cache = ScanCache(root, config)
+    active_paths: set[str] = set()
+    cache_scope = target.relative_to(root).as_posix()
+    target_is_file = stat.S_ISREG(target_mode)
     for path in paths:
         try:
             resolved_path = path.resolve()
@@ -308,44 +400,25 @@ def discover(root: Path, target: Path, config: Config) -> ScanResult:
             continue
         if _excluded(rel, config) or not _included(rel, config):
             continue
-        try:
-            source = path.read_text(encoding="utf-8")
-        except UnicodeDecodeError as exc:
-            findings.append(
-                Finding(
-                    "error",
-                    "source-unreadable",
-                    None,
-                    f"{rel.as_posix()}: invalid UTF-8 source: {exc}",
-                )
-            )
+        relpath = rel.as_posix()
+        active_paths.add(relpath)
+        file_symbols, surface, file_finding = _scan_file(path, relpath, config, cache)
+        if file_finding is not None:
+            findings.append(file_finding)
             continue
-        except OSError as exc:
-            findings.append(
-                Finding(
-                    "error",
-                    "source-unreadable",
-                    None,
-                    f"{rel.as_posix()}: {exc.strerror or str(exc)}",
-                )
-            )
-            continue
-        try:
-            tree = ast.parse(source, filename=str(path))
-        except SyntaxError as exc:
-            findings.append(
-                Finding(
-                    "error",
-                    "source-syntax-error",
-                    None,
-                    f"{rel.as_posix()}:{exc.lineno or 1}: {exc.msg}",
-                )
-            )
-            continue
-        visitor = _Visitor(rel.as_posix())
-        visitor.visit(tree)
-        symbols.extend(visitor.symbols)
+        symbols.extend(file_symbols)
+        if surface is not None:
+            surfaces.append(surface)
 
+    export_contracts: tuple[ExportContract, ...] = ()
+    if config.public_mode == "exports" and target == root:
+        export_contracts, export_findings = resolve_public_exports(
+            tuple(surfaces), tuple(symbols), config.public_modules
+        )
+        findings.extend(export_findings)
+
+    cache.prune(active_paths, cache_scope, target_is_file)
+    cache.save()
     return ScanResult(
         symbols=tuple(
             sorted(
@@ -354,4 +427,5 @@ def discover(root: Path, target: Path, config: Config) -> ScanResult:
             )
         ),
         findings=tuple(sorted(findings, key=lambda finding: (finding.message, finding.code))),
+        exports=export_contracts,
     )

@@ -2,20 +2,21 @@
 
 Run commands from the project root. Paths resolve from the current working directory, scanned targets must remain inside the project root, and source files must be `.py` files. Unreadable, invalid UTF-8, or syntactically invalid Python source fails closed.
 
-| Command            | Purpose                                                    | JSON            | Exit behavior                                              |
-| ------------------ | ---------------------------------------------------------- | --------------- | ---------------------------------------------------------- |
-| `init`             | Create the default config if missing                       | No              | 0 success, 2 configuration/environment problem             |
-| `scan [PATH]`      | Discover source contracts                                  | `--json`        | 0 clean scan, 1 scan finding                               |
-| `check [PATH]`     | Validate the target and approved repository baseline       | `--json`        | 0 success, 1 verification failure                          |
-| `inspect SYMBOL`   | Inspect one discovered symbol                              | `--json`        | 0 found, 2 unknown symbol or invocation problem            |
-| `status [PATH]`    | Report coverage, findings, and baseline state              | `--json`        | 0/1 based on validation findings                           |
-| `view [PATH]`      | Render the human dashboard                                 | No              | 0/1 based on validation findings                           |
-| `baseline accept`  | Replace the approved repository-wide baseline after review | No              | 0 success, 1 validation failure                            |
-| `baseline diff`    | Compare the repository with its approved baseline          | `--json`        | 0 clean, 1 drift, 2 missing baseline or invocation problem |
-| `verify [PATH]`    | Delegate symbolic analysis to CrossHair                    | External output | Delegated tool status, or 2 if unavailable                 |
-| `typecheck [PATH]` | Delegate type checking to BasedPyright                     | External output | Delegated tool status, or 2 if unavailable                 |
-| `capabilities`     | Report supported feature semantics                         | `--json`        | 0                                                          |
-| `--version`        | Print the installed package version                        | No              | 0                                                          |
+| Command            | Purpose                                                    | Options                                                                   | Exit behavior                                              |
+| ------------------ | ---------------------------------------------------------- | ------------------------------------------------------------------------- | ---------------------------------------------------------- |
+| `init`             | Create the default config if missing                       | none                                                                      | 0 success, 2 configuration/environment problem             |
+| `scan [PATH]`      | Discover contracts, optionally filtered                    | `--json`, `--summary`, `--symbols`, `--public`, `--behavior`, `--effects` | 0 clean scan, 1 scan finding                               |
+| `check [PATH]`     | Validate the target and approved repository baseline       | `--json`                                                                  | 0 success, 1 verification failure                          |
+| `inspect SYMBOL`   | Inspect a discovered symbol, export identity, or signature | `--json`, `--exports` or `--signature`                                    | 0 found, 2 unknown symbol or invocation problem            |
+| `status [PATH]`    | Report coverage, findings, and baseline state              | `--json`                                                                  | 0/1 based on validation findings                           |
+| `view [PATH]`      | Render the human dashboard                                 | `--width`, `--no-color`                                                   | 0/1 based on validation findings                           |
+| `baseline accept`  | Replace the approved repository-wide baseline after review | none                                                                      | 0 success, 1 validation failure                            |
+| `baseline sync`    | Update a managed repository-wide baseline after validation | `--json`                                                                  | 0 success, 1 validation failure, 2 wrong baseline mode     |
+| `baseline diff`    | Compare the repository with its approved baseline          | `--json`                                                                  | 0 clean, 1 drift, 2 missing baseline or invocation problem |
+| `verify [PATH]`    | Delegate symbolic analysis to CrossHair                    | `--timeout`, `--pure-only`, `--plan --json`                               | Delegated tool status, or 2 if unavailable                 |
+| `typecheck [PATH]` | Delegate type checking to BasedPyright                     | none                                                                      | Delegated tool status, or 2 if unavailable                 |
+| `capabilities`     | Report supported feature semantics                         | `--json`                                                                  | 0                                                          |
+| `--version`        | Print the installed package version                        | none                                                                      | 0                                                          |
 
 ## Approval gates and observational commands
 
@@ -26,6 +27,26 @@ Run commands from the project root. Paths resolve from the current working direc
 ## Paths and failures
 
 Paths resolve from the current working directory. Targets outside the project root are rejected. A single source target must be a `.py` file; directory scans discover Python files. Source that cannot be read, decoded as UTF-8, or parsed as Python produces a finding rather than being silently skipped.
+
+## Scan summaries and filters
+
+`scan --json` retains the detailed symbol records for compatibility. Add `--summary` to omit the `symbols` and detailed `findings` arrays. The compact response contains aggregate counts and finding counts by code. Add `--symbols` with `--summary` when both counts and detailed records are needed. Filters may be combined and are intersected: `--public`, `--behavior`, and `--effects`. Public selection uses name-based visibility in names mode and resolved exports in exports mode.
+
+```bash
+contractledger scan --summary --json
+contractledger scan src --public --behavior --json
+contractledger scan --summary --symbols --json
+```
+
+Discovery caches parsed per-file results under `.ledger/contractledger-cache/`. The cache is disposable, ignored by Git, and invalidated by source content, relative path, parser/cache schema, and configuration changes. It may be deleted without affecting contract or baseline state.
+
+## Focused inspection
+
+`inspect SYMBOL --signature --json` returns canonical signature data. `inspect SYMBOL --exports --json` returns export identities that resolve to the declaration. An exported identity such as `pkg.api:make` can be used as `SYMBOL` in exports mode. The two focused modes are mutually exclusive. The default inspect response remains the complete symbol record.
+
+## Verifier preflight and pure-only execution
+
+`verify PATH --plan --json` performs AST discovery and reports eligible explicitly pure declarations, skipped behavioral declarations, and declarations without behavioral clauses. It does not invoke CrossHair or execute target modules. `verify PATH --pure-only` passes only declarations with behavior clauses and exactly the `pure` effect declaration to CrossHair, using their file and line locations. Declarations with no effect metadata or any non-pure effect are skipped. A `pure` declaration is metadata, not proof that the implementation is safe or pure. The default `verify PATH` still delegates the entire target to CrossHair.
 
 ## Dashboard
 

@@ -9,7 +9,7 @@ section: building_block_view
 level: 2
 parent: block-0050
 order: 10
-version: 18
+version: 19
 diagram: diagram-0072
 quality_characteristics:
   - separate machine and human output
@@ -45,14 +45,14 @@ links:
 
 ## Motivation
 
-Keep command dispatch and presentation at the application boundary so native analysis, baseline handling, and optional subprocesses share predictable CLI behavior.
+Place command dispatch and presentation at the application boundary so native analysis, baseline handling, and optional subprocesses share predictable CLI behavior.
 
 ## Contained building blocks
 
 - `contractledger.cli` parses commands, resolves the working-directory project root, and coordinates operations.
-- `contractledger.model` carries structured findings and results.
+- `contractledger.model` carries structured findings, export identities, signatures, declaration categories, and results.
 - `contractledger.view` renders the human dashboard separately from JSON.
 
 ## Important interfaces
 
-Implements the command-line and JSON interface. Machine clients consume structured output and exit status rather than dashboard text.
+The CLI offers aggregate scan summaries, symbol details, public and declaration-focused filters, focused export and signature inspection, and non-executing verifier preflight. Machine clients consume structured output and exit status rather than dashboard text. Pure-only verification is opt-in and selects declarations marked pure; that metadata is not a safety guarantee.

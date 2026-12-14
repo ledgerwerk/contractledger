@@ -7,7 +7,7 @@ title: Coding agent
 status: accepted
 section: introduction_and_goals
 order: 20
-version: 8
+version: 9
 contact: Agent harness operating in a source repository
 expectations:
   - Consume versioned JSON and deterministic exit codes
@@ -18,6 +18,11 @@ source_refs:
   - path: docs/agent-workflow.md
     role: documents
     reason: Documents the normative agent workflow rationale.
+  - path: skills/contractledger/SKILL.md
+    role: documents
+    reason:
+      Provides agent-facing instructions for the contract discovery and approval
+      workflow.
 ---
 
 Coding agents inspect and modify Python repositories using ContractLedger as a declared-contract review surface. They need machine-readable results and must not silently approve contract drift. Agents follow manual approval when configured and use baseline sync only in explicitly managed repositories after source and contract validation.

@@ -3,12 +3,12 @@ schema_version: 2
 object_type: release
 versioning:
   schema_version: 1
-  revision: 2
+  revision: 4
 version: 0.1.0
-status: planned
+status: released
 history_state: curated
 title: ContractLedger 0.1.0 alpha
-released_at: null
+released_at: '2026-12-12'
 previous_version: null
 cancel_reason: null
 superseded_by: null
@@ -26,4 +26,4 @@ git_head_sha: null
 git_range: null
 git_commit_count: null
 ---
-First public-alpha release preparation. No release date, previous tag, or publication is recorded.
+First public-alpha release. PyPI artifacts were published on 2026-12-12. There is no previous release version.

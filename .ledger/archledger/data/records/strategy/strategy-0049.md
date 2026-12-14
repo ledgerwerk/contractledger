@@ -7,7 +7,7 @@ title: Keep symbolic and type verification external and optional
 status: accepted
 section: solution_strategy
 order: 60
-version: 6
+version: 7
 drivers:
   - quality-0020
   - quality-0017
@@ -25,4 +25,4 @@ Declare CrossHair and BasedPyright in an optional verification extra and invoke 
 
 ## Trade-offs
 
-The core keeps zero mandatory runtime dependencies, while deeper checks require optional installation and an appropriate trust decision.
+The native runtime remains small, with conditional `tomli` support for Python 3.10 and standard-library `tomllib` on later versions. Deeper verification requires optional installation and an appropriate trust decision.

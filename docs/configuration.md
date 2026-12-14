@@ -19,6 +19,14 @@ exclude = [
 
 [contracts]
 require_public = false
+public_mode = "names"
+public_modules = []
+protect_signatures = false
+
+[effects]
+mode = "warn"
+vocabulary = "standard"
+allow = []
 
 [verification]
 crosshair_timeout = 10
@@ -34,7 +42,27 @@ A list of path component names. A path is excluded if any relative path componen
 
 ## `contracts.require_public`
 
-A boolean. When true, each discovered public symbol must contain at least one contract clause or effect declaration. See [Contract language](contracts.md#public-symbols) for the current public-symbol definition.
+A boolean. When true, each public symbol in the configured surface must contain at least one behavior clause or effects declaration. Public symbols use `public_mode`, described below.
+
+## `contracts.public_mode`
+
+`names` is the compatibility default and treats non-underscore declarations as public. `exports` uses the resolved export surface of configured modules and makes signature protection default to enabled.
+
+## `contracts.public_modules`
+
+A list of module patterns used only when `public_mode = "exports"`. Patterns are matched against repository module names, for example `pkg.api` or `pkg.api.*`. ContractLedger reads static `__all__` and import aliases from AST data without importing modules.
+
+## `contracts.protect_signatures`
+
+A boolean controlling whether public callable signatures are stored and checked in schema-2 baselines. It defaults to false in names mode and true in exports mode. Schema-1 baselines do not claim signature protection.
+
+## `[effects]`
+
+`mode` is `warn` (default) or `strict`. Unknown and noncanonical effect names warn or fail validation accordingly. `vocabulary` currently accepts `standard`; `allow` is a list of project-specific kebab-case additions. This validates declared names, not runtime behavior. Direct AST purity checks are conservative and incomplete.
+
+## Disposable scan cache
+
+AST discovery uses a disposable cache at `.ledger/contractledger-cache/scan-cache.json`. Cache entries are keyed by parser and cache schema versions, relevant configuration, relative source path, and content hash. Configuration changes, modified or deleted files, and corrupted entries invalidate cached data. The cache is ignored by Git and can be deleted at any time.
 
 ## `verification.crosshair_timeout`
 

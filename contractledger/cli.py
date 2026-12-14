@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import argparse
+import ast
 import json
 import os
 import shutil
@@ -15,7 +16,7 @@ from .baseline import load as load_baseline
 from .checks import validate
 from .config import Config, ConfigError, init_config, load_config
 from .contracts import discover
-from .model import Finding, ScanResult
+from .model import BaselineDiff, Finding, ScanResult, SymbolContract
 from .runners import run_basedpyright, run_crosshair
 from .view import DashboardData, render_dashboard
 
@@ -54,6 +55,43 @@ def _error_data(code: str, message: str, symbol: str | None = None) -> dict[str,
     }
 
 
+def _baseline_summary(
+    baseline: dict[str, object] | None,
+    bdiff: BaselineDiff | None,
+) -> dict[str, object] | None:
+    if baseline is None or bdiff is None:
+        return None
+    return {
+        **bdiff.to_dict(),
+        "schema_version": baseline["schema_version"],
+        "mode": baseline.get("mode"),
+        "signature_protection_available": (
+            baseline.get("schema_version") == 2 and baseline.get("protect_signatures") is True
+        ),
+    }
+
+
+def _has_invariant(symbol: SymbolContract) -> bool:
+    return any(clause.kind == "inv" for clause in symbol.clauses)
+
+
+def _postconditions_without_return(symbols: list[SymbolContract]) -> int:
+    missing_return = 0
+    for symbol in symbols:
+        for clause in symbol.clauses:
+            if clause.kind != "post" and not clause.kind.startswith("post["):
+                continue
+            try:
+                tree = ast.parse(clause.expression, mode="eval")
+            except SyntaxError:
+                continue
+            if not any(
+                isinstance(node, ast.Name) and node.id == "__return__" for node in ast.walk(tree)
+            ):
+                missing_return += 1
+    return missing_return
+
+
 def cmd_init(args: argparse.Namespace) -> int:
     path = init_config(_root())
     print(path.relative_to(_root()).as_posix())
@@ -61,19 +99,54 @@ def cmd_init(args: argparse.Namespace) -> int:
 
 
 def cmd_scan(args: argparse.Namespace) -> int:
-    _, _, result = _scan(args.path)
-    symbols = result.symbols
+    root, config, result = _scan(args.path)
+    filters = {
+        "public": getattr(args, "public", False),
+        "behavior": getattr(args, "behavior", False),
+        "effects": getattr(args, "effects", False),
+    }
+    public_definitions = {symbol.symbol for symbol in result.symbols}
+    if filters["public"]:
+        if config.public_mode == "exports":
+            public_result = result if _target(args.path) == root else discover(root, root, config)
+            public_definitions = {export.definition for export in public_result.exports}
+        else:
+            public_definitions = {symbol.symbol for symbol in result.symbols if symbol.is_public}
+    symbols = [
+        symbol
+        for symbol in result.symbols
+        if symbol.symbol in public_definitions
+        and (not filters["behavior"] or symbol.has_behavior_contract)
+        and (not filters["effects"] or symbol.has_effect_declaration)
+    ]
+    findings_by_code: dict[str, int] = {}
+    for finding in result.findings:
+        findings_by_code[finding.code] = findings_by_code.get(finding.code, 0) + 1
     summary = {
         "symbols": len(symbols),
-        "contracted": sum(symbol.has_contract for symbol in symbols),
+        "contracted": sum(symbol.has_declaration for symbol in symbols),
+        "declarations": sum(symbol.has_declaration for symbol in symbols),
+        "behavior_contracts": sum(symbol.has_behavior_contract for symbol in symbols),
+        "effect_declarations": sum(symbol.has_effect_declaration for symbol in symbols),
+        "exports": len(result.exports),
+        "finding_count": len(result.findings),
+        "filters": filters,
     }
-    data = {
+    data: dict[str, object] = {
         "schema_version": 1,
         "ok": result.ok,
-        "symbols": [symbol.to_dict() for symbol in symbols],
-        "findings": [finding.to_dict() for finding in result.findings],
         "summary": summary,
     }
+    include_symbols = not getattr(args, "summary", False) or getattr(args, "symbols", False)
+    if include_symbols:
+        data["symbols"] = [symbol.to_dict() for symbol in symbols]
+        data["findings"] = [finding.to_dict() for finding in result.findings]
+    else:
+        data["finding_counts"] = {
+            "errors": sum(finding.level == "error" for finding in result.findings),
+            "warnings": sum(finding.level == "warning" for finding in result.findings),
+            "by_code": dict(sorted(findings_by_code.items())),
+        }
     if args.json:
         _json(data)
     else:
@@ -88,30 +161,91 @@ def cmd_scan(args: argparse.Namespace) -> int:
 def cmd_check(args: argparse.Namespace) -> int:
     root, config, target_result = _scan(args.path)
     full_result = target_result if _target(args.path) == root else discover(root, root, config)
-    symbols = target_result.symbols
     findings = list(dict.fromkeys((*target_result.findings, *full_result.findings)))
-    findings.extend(validate(list(symbols), config))
+    validation_result = full_result if config.public_mode == "exports" else target_result
+    findings.extend(
+        validate(
+            list(validation_result.symbols),
+            config,
+            validation_result.exports,
+        )
+    )
     baseline = load_baseline(root)
-    bdiff = diff_baseline(root, full_result.symbols) if full_result.ok else None
+    bdiff = (
+        diff_baseline(root, full_result.symbols, config, full_result.exports)
+        if full_result.ok
+        else None
+    )
     if baseline is not None and bdiff is not None:
+        categorized_changes = set(
+            bdiff.api_retargeted
+            + bdiff.signature_changed
+            + bdiff.behavior_changed
+            + bdiff.effects_changed
+        )
         findings.extend(
             Finding("error", "baseline-added", symbol, "unapproved contract added")
             for symbol in bdiff.added
+            if symbol not in bdiff.api_added
+        )
+        findings.extend(
+            Finding("error", "baseline-api-added", symbol, "public API export added")
+            for symbol in bdiff.api_added
         )
         findings.extend(
             Finding("error", "baseline-changed", symbol, "approved contract changed")
             for symbol in bdiff.changed
+            if symbol not in categorized_changes
+        )
+        findings.extend(
+            Finding("error", "baseline-api-retargeted", symbol, "public API export retargeted")
+            for symbol in bdiff.api_retargeted
+        )
+        findings.extend(
+            Finding("error", "baseline-signature-changed", symbol, "protected signature changed")
+            for symbol in bdiff.signature_changed
+        )
+        findings.extend(
+            Finding("error", "baseline-behavior-changed", symbol, "behavior contract changed")
+            for symbol in bdiff.behavior_changed
+        )
+        findings.extend(
+            Finding("error", "baseline-effects-changed", symbol, "effects declaration changed")
+            for symbol in bdiff.effects_changed
         )
         findings.extend(
             Finding("error", "baseline-removed", symbol, "approved contract removed")
             for symbol in bdiff.removed
+            if symbol not in bdiff.api_removed
         )
+        findings.extend(
+            Finding("error", "baseline-api-removed", symbol, "public API export removed")
+            for symbol in bdiff.api_removed
+        )
+        if bdiff.mode_changed:
+            findings.append(
+                Finding(
+                    "error",
+                    "baseline-mode-changed",
+                    None,
+                    "public surface mode differs from the baseline",
+                )
+            )
+        if bdiff.signature_protection_changed:
+            findings.append(
+                Finding(
+                    "error",
+                    "baseline-signature-protection-changed",
+                    None,
+                    "signature protection differs from or is unavailable in the baseline",
+                )
+            )
     errors = [finding for finding in findings if finding.level == "error"]
     data = {
         "schema_version": 1,
         "ok": not errors,
         "findings": [finding.to_dict() for finding in findings],
-        "baseline": None if baseline is None or bdiff is None else bdiff.to_dict(),
+        "baseline": _baseline_summary(baseline, bdiff),
     }
     if args.json:
         _json(data)
@@ -145,7 +279,30 @@ def cmd_inspect(args: argparse.Namespace) -> int:
             for finding in result.findings:
                 print(f"{finding.level.upper()} {finding.code}: {finding.message}")
         return 1
+    export_matches = [export for export in result.exports if export.symbol == args.symbol]
     match = next((symbol for symbol in result.symbols if symbol.symbol == args.symbol), None)
+    if match is None and export_matches:
+        definition = export_matches[0].definition
+        match = next((symbol for symbol in result.symbols if symbol.symbol == definition), None)
+    wants_exports = getattr(args, "exports", False)
+    wants_signature = getattr(args, "signature", False)
+    if wants_exports and (match is not None or export_matches):
+        definition = match.symbol if match is not None else export_matches[0].definition
+        related_exports = [export for export in result.exports if export.definition == definition]
+        data = {
+            "schema_version": 1,
+            "ok": True,
+            "symbol": args.symbol,
+            "definition": definition,
+            "exports": [export.to_dict() for export in related_exports],
+        }
+        if args.json:
+            _json(data)
+        else:
+            print(f"Exports for: {definition}")
+            for export in related_exports:
+                print(f"{export.symbol} -> {export.definition}")
+        return 0
     if match is None:
         if args.json:
             data = _error_data("unknown-symbol", f"Unknown symbol: {args.symbol}", args.symbol)
@@ -154,6 +311,20 @@ def cmd_inspect(args: argparse.Namespace) -> int:
         else:
             print(f"Unknown symbol: {args.symbol}", file=sys.stderr)
         return 2
+    if wants_signature:
+        signature = match.signature.to_dict() if match.signature is not None else None
+        data = {
+            "schema_version": 1,
+            "ok": True,
+            "symbol": match.symbol,
+            "signature": signature,
+        }
+        if args.json:
+            _json(data)
+        else:
+            print(f"Signature: {match.symbol}")
+            print(json.dumps(signature, sort_keys=True))
+        return 0
     data = {"schema_version": 1, "ok": True, "symbol": match.to_dict()}
     if args.json:
         _json(data)
@@ -174,15 +345,113 @@ def _status_data(path: str | None) -> tuple[dict[str, object], DashboardData]:
     root, config, target_result = _scan(path)
     full_result = target_result if _target(path) == root else discover(root, root, config)
     findings = list(dict.fromkeys((*target_result.findings, *full_result.findings)))
-    findings.extend(validate(list(target_result.symbols), config))
+    validation_result = full_result if config.public_mode == "exports" else target_result
+    findings.extend(
+        validate(
+            list(validation_result.symbols),
+            config,
+            validation_result.exports,
+        )
+    )
     baseline = load_baseline(root)
-    bdiff = diff_baseline(root, full_result.symbols) if full_result.ok else None
-    contracted = [symbol for symbol in target_result.symbols if symbol.has_contract]
-    public_symbols = [symbol for symbol in target_result.symbols if symbol.is_public]
-    public_contracted = [symbol for symbol in public_symbols if symbol.has_contract]
-    coverage = len(public_contracted) / len(public_symbols) if public_symbols else 1.0
+    bdiff = (
+        diff_baseline(root, full_result.symbols, config, full_result.exports)
+        if full_result.ok
+        else None
+    )
+    contracted = [symbol for symbol in target_result.symbols if symbol.has_declaration]
+    behavior = [symbol for symbol in target_result.symbols if symbol.has_behavior_contract]
+    effects = [symbol for symbol in target_result.symbols if symbol.has_effect_declaration]
+    if config.public_mode == "exports":
+        public_exports = full_result.exports
+        definitions_by_id = {symbol.symbol: symbol for symbol in full_result.symbols}
+        public_definitions = [
+            definitions_by_id[export.definition]
+            for export in public_exports
+            if export.definition in definitions_by_id
+        ]
+        public_symbol_count = len(public_exports)
+        public_contracted = [
+            export
+            for export in public_exports
+            if (definition := definitions_by_id.get(export.definition)) is not None
+            and definition.has_declaration
+        ]
+        public_behavior = [
+            export
+            for export in public_exports
+            if (definition := definitions_by_id.get(export.definition)) is not None
+            and definition.has_behavior_contract
+        ]
+        public_effects = [
+            export
+            for export in public_exports
+            if (definition := definitions_by_id.get(export.definition)) is not None
+            and definition.has_effect_declaration
+        ]
+    else:
+        public_symbols = [symbol for symbol in target_result.symbols if symbol.is_public]
+        public_definitions = public_symbols
+        public_symbol_count = len(public_symbols)
+        public_contracted = [symbol for symbol in public_symbols if symbol.has_declaration]
+        public_behavior = [symbol for symbol in public_symbols if symbol.has_behavior_contract]
+        public_effects = [symbol for symbol in public_symbols if symbol.has_effect_declaration]
+    public_classes = [symbol for symbol in public_definitions if symbol.kind == "class"]
+    public_classes_with_invariants = [symbol for symbol in public_classes if _has_invariant(symbol)]
+    public_api_functions = [
+        symbol for symbol in public_definitions if symbol.kind in ("function", "async_function")
+    ]
+    public_effects_only = [
+        symbol
+        for symbol in public_definitions
+        if symbol.has_effect_declaration and not symbol.has_behavior_contract
+    ]
+    classes = [symbol for symbol in target_result.symbols if symbol.kind == "class"]
+    classes_with_invariants = [symbol for symbol in classes if _has_invariant(symbol)]
+    effects_only = [
+        symbol
+        for symbol in target_result.symbols
+        if symbol.has_effect_declaration and not symbol.has_behavior_contract
+    ]
+    public_class_invariant_coverage = (
+        len(public_classes_with_invariants) / len(public_classes) if public_classes else 1.0
+    )
+    class_invariant_coverage = len(classes_with_invariants) / len(classes) if classes else 1.0
+    public_effects_only_coverage = (
+        len(public_effects_only) / public_symbol_count if public_symbol_count else 1.0
+    )
+    effects_only_coverage = (
+        len(effects_only) / len(target_result.symbols) if target_result.symbols else 1.0
+    )
+    public_api_functions_without_behavior = sum(
+        not symbol.has_behavior_contract for symbol in public_api_functions
+    )
+    public_postconditions_without_return = _postconditions_without_return(public_api_functions)
+    quality_audit = {
+        "effects_only_declarations": len(effects_only),
+        "public_effects_only_declarations": len(public_effects_only),
+        "classes_without_invariants": len(classes) - len(classes_with_invariants),
+        "public_classes_without_invariants": (
+            len(public_classes) - len(public_classes_with_invariants)
+        ),
+        "public_api_functions_without_behavior": public_api_functions_without_behavior,
+        "public_postconditions_without_return": public_postconditions_without_return,
+    }
+    coverage = len(public_contracted) / public_symbol_count if public_symbol_count else 1.0
+    public_behavior_coverage = (
+        len(public_behavior) / public_symbol_count if public_symbol_count else 1.0
+    )
+    public_effect_coverage = (
+        len(public_effects) / public_symbol_count if public_symbol_count else 1.0
+    )
     all_coverage = len(contracted) / len(target_result.symbols) if target_result.symbols else 1.0
-    baseline_data = None if baseline is None or bdiff is None else bdiff.to_dict()
+    all_behavior_coverage = (
+        len(behavior) / len(target_result.symbols) if target_result.symbols else 1.0
+    )
+    all_effect_coverage = (
+        len(effects) / len(target_result.symbols) if target_result.symbols else 1.0
+    )
+    baseline_data = _baseline_summary(baseline, bdiff)
     data: dict[str, object] = {
         "schema_version": 1,
         "version": __version__,
@@ -190,17 +459,43 @@ def _status_data(path: str | None) -> tuple[dict[str, object], DashboardData]:
         "target": path or ".",
         "symbols": len(target_result.symbols),
         "contracted": len(contracted),
-        "public_symbols": len(public_symbols),
+        "declarations": len(contracted),
+        "behavior_contracts": len(behavior),
+        "effect_declarations": len(effects),
+        "public_symbols": public_symbol_count,
         "public_contracted": len(public_contracted),
+        "public_declarations": len(public_contracted),
+        "public_behavior_contracts": len(public_behavior),
+        "public_effect_declarations": len(public_effects),
+        "effects_only_declarations": len(effects_only),
+        "public_effects_only_declarations": len(public_effects_only),
+        "effects_only_coverage": effects_only_coverage,
+        "public_effects_only_coverage": public_effects_only_coverage,
+        "classes": len(classes),
+        "classes_with_invariants": len(classes_with_invariants),
+        "class_invariant_coverage": class_invariant_coverage,
+        "public_classes": len(public_classes),
+        "public_classes_with_invariants": len(public_classes_with_invariants),
+        "public_class_invariant_coverage": public_class_invariant_coverage,
+        "public_api_functions_without_behavior": public_api_functions_without_behavior,
+        "public_postconditions_without_return": public_postconditions_without_return,
+        "quality_audit": quality_audit,
         "contract_coverage": coverage,
         "public_contract_coverage": coverage,
+        "public_declaration_coverage": coverage,
+        "public_behavior_coverage": public_behavior_coverage,
+        "public_effect_coverage": public_effect_coverage,
         "all_symbol_contract_coverage": all_coverage,
+        "all_symbol_declaration_coverage": all_coverage,
+        "all_symbol_behavior_coverage": all_behavior_coverage,
+        "all_symbol_effect_coverage": all_effect_coverage,
         "validation_errors": sum(finding.level == "error" for finding in findings),
         "validation_warnings": sum(finding.level == "warning" for finding in findings),
         "findings": [finding.to_dict() for finding in findings],
         "baseline_present": baseline is not None,
         "baseline_scope": "repository",
         "baseline_mode": config.baseline_mode,
+        "public_surface_mode": config.public_mode,
         "baseline": baseline_data,
     }
     dashboard = DashboardData(
@@ -208,16 +503,27 @@ def _status_data(path: str | None) -> tuple[dict[str, object], DashboardData]:
         target=path or ".",
         symbols=len(target_result.symbols),
         contracted=len(contracted),
-        public_symbols=len(public_symbols),
+        public_symbols=public_symbol_count,
         public_contracted=len(public_contracted),
         validation_errors=sum(finding.level == "error" for finding in findings),
         validation_warnings=sum(finding.level == "warning" for finding in findings),
         findings=tuple(findings),
         baseline_present=baseline is not None,
         baseline_clean=None if bdiff is None else bdiff.clean,
+        public_behavior=len(public_behavior),
+        public_effects=len(public_effects),
+        behavior=len(behavior),
+        effects=len(effects),
         baseline_added=() if bdiff is None else tuple(bdiff.added),
         baseline_changed=() if bdiff is None else tuple(bdiff.changed),
         baseline_removed=() if bdiff is None else tuple(bdiff.removed),
+        classes=len(classes),
+        classes_with_invariants=len(classes_with_invariants),
+        public_classes=len(public_classes),
+        public_classes_with_invariants=len(public_classes_with_invariants),
+        public_effects_only=len(public_effects_only),
+        public_api_functions_without_behavior=public_api_functions_without_behavior,
+        public_postconditions_without_return=public_postconditions_without_return,
     )
     return data, dashboard
 
@@ -230,14 +536,30 @@ def cmd_status(args: argparse.Namespace) -> int:
         print(f"ContractLedger {dashboard.version}")
         print(f"Target: {dashboard.target}")
         print(f"Baseline mode: {data['baseline_mode']}")
-        coverage = (
-            dashboard.public_contracted / dashboard.public_symbols
-            if dashboard.public_symbols
-            else 1.0
+        for label, numerator, denominator in (
+            ("Public declarations", dashboard.public_contracted, dashboard.public_symbols),
+            ("Public effects", dashboard.public_effects, dashboard.public_symbols),
+            ("Public behavior clauses", dashboard.public_behavior, dashboard.public_symbols),
+            (
+                "Public class invariants",
+                dashboard.public_classes_with_invariants,
+                dashboard.public_classes,
+            ),
+            ("All declarations", dashboard.contracted, dashboard.symbols),
+            ("All effects", dashboard.effects, dashboard.symbols),
+            ("All behavior clauses", dashboard.behavior, dashboard.symbols),
+            ("All class invariants", dashboard.classes_with_invariants, dashboard.classes),
+        ):
+            coverage = numerator / denominator if denominator else 1.0
+            print(f"{label}: {numerator}/{denominator} ({coverage:.1%})")
+        print(f"Public effects-only declarations: {dashboard.public_effects_only}")
+        print(
+            "Public API functions without behavior: "
+            f"{dashboard.public_api_functions_without_behavior}"
         )
         print(
-            f"Public contracts: {dashboard.public_contracted}/"
-            f"{dashboard.public_symbols} ({coverage:.1%})"
+            "Public postconditions without __return__: "
+            f"{dashboard.public_postconditions_without_return}"
         )
         print(
             f"Validation: {dashboard.validation_errors} errors, "
@@ -264,7 +586,7 @@ def cmd_view(args: argparse.Namespace) -> int:
 def cmd_baseline_accept(args: argparse.Namespace) -> int:
     root, config, result = _scan(None)
     findings = list(result.findings)
-    findings.extend(validate(list(result.symbols), config))
+    findings.extend(validate(list(result.symbols), config, result.exports))
     errors = [finding for finding in findings if finding.level == "error"]
     if errors:
         for finding in errors:
@@ -273,7 +595,8 @@ def cmd_baseline_accept(args: argparse.Namespace) -> int:
                 file=sys.stderr,
             )
         return 1
-    print(accept_baseline(root, result.symbols).relative_to(root).as_posix())
+    accepted_path = accept_baseline(root, result.symbols, config, result.exports)
+    print(accepted_path.relative_to(root).as_posix())
     return 0
 
 
@@ -309,7 +632,7 @@ def cmd_baseline_sync(args: argparse.Namespace) -> int:
                 print(f"{finding.level.upper()} {finding.code}: {finding.message}", file=sys.stderr)
         return 1
 
-    validation_findings = validate(list(scan_result.symbols), config)
+    validation_findings = validate(list(scan_result.symbols), config, scan_result.exports)
     findings.extend(validation_findings)
     if any(finding.level == "error" for finding in validation_findings):
         data = {
@@ -325,20 +648,34 @@ def cmd_baseline_sync(args: argparse.Namespace) -> int:
         return 1
 
     before_baseline = load_baseline(root)
-    before_diff = diff_baseline(root, scan_result.symbols)
+    before_diff = diff_baseline(root, scan_result.symbols, config, scan_result.exports)
     before = {
         "present": before_baseline is not None,
+        "schema_version": None if before_baseline is None else before_baseline["schema_version"],
+        "signature_protection_available": (
+            before_baseline is not None
+            and before_baseline.get("schema_version") == 2
+            and before_baseline.get("protect_signatures") is True
+        ),
         **before_diff.to_dict(),
         "clean": before_baseline is not None and before_diff.clean,
     }
-    updated = before_baseline is None or not before_diff.clean
+    updated = (
+        before_baseline is None or before_baseline["schema_version"] != 2 or not before_diff.clean
+    )
     if updated:
-        write_snapshot(root, scan_result.symbols)
+        write_snapshot(root, scan_result.symbols, config, scan_result.exports)
 
     after_baseline = load_baseline(root)
-    after_diff = diff_baseline(root, scan_result.symbols)
+    after_diff = diff_baseline(root, scan_result.symbols, config, scan_result.exports)
     after = {
         "present": after_baseline is not None,
+        "schema_version": None if after_baseline is None else after_baseline["schema_version"],
+        "signature_protection_available": (
+            after_baseline is not None
+            and after_baseline.get("schema_version") == 2
+            and after_baseline.get("protect_signatures") is True
+        ),
         **after_diff.to_dict(),
         "clean": after_baseline is not None and after_diff.clean,
     }
@@ -391,7 +728,8 @@ def cmd_baseline_diff(args: argparse.Namespace) -> int:
             for finding in scan_result.findings:
                 print(f"{finding.level.upper()} {finding.code}: {finding.message}")
         return 1
-    if load_baseline(root) is None:
+    baseline = load_baseline(root)
+    if baseline is None:
         message = (
             "No baseline. Run: contractledger baseline sync"
             if config.baseline_mode == "managed"
@@ -402,8 +740,17 @@ def cmd_baseline_diff(args: argparse.Namespace) -> int:
         else:
             print(message, file=sys.stderr)
         return 2
-    result = diff_baseline(root, scan_result.symbols)
-    data = {"schema_version": 1, "ok": result.clean, **result.to_dict()}
+    result = diff_baseline(root, scan_result.symbols, config, scan_result.exports)
+    data = {
+        "schema_version": 1,
+        "ok": result.clean,
+        **result.to_dict(),
+        "baseline_schema_version": baseline["schema_version"],
+        "baseline_mode": baseline.get("mode"),
+        "signature_protection_available": (
+            baseline.get("schema_version") == 2 and baseline.get("protect_signatures") is True
+        ),
+    }
     if args.json:
         _json(data)
     else:
@@ -418,12 +765,85 @@ def cmd_baseline_diff(args: argparse.Namespace) -> int:
     return 0 if result.clean else 1
 
 
+def _verification_preflight(
+    symbols: tuple[SymbolContract, ...],
+) -> tuple[list[SymbolContract], dict[str, object]]:
+    eligible: list[SymbolContract] = []
+    skipped: list[dict[str, object]] = []
+    clause_less: list[dict[str, object]] = []
+    for symbol in symbols:
+        record: dict[str, object] = {
+            "symbol": symbol.symbol,
+            "path": symbol.path,
+            "lineno": symbol.lineno,
+            "kind": symbol.kind,
+            "effects": list(symbol.effects),
+        }
+        if not symbol.has_behavior_contract:
+            clause_less.append(record)
+        elif symbol.effects == ("pure",):
+            eligible.append(symbol)
+        else:
+            record["reason"] = "effects-not-declared" if not symbol.effects else "non-pure-effects"
+            skipped.append(record)
+    plan: dict[str, object] = {
+        "eligible": [
+            {
+                "symbol": symbol.symbol,
+                "path": symbol.path,
+                "lineno": symbol.lineno,
+                "kind": symbol.kind,
+                "effects": list(symbol.effects),
+            }
+            for symbol in eligible
+        ],
+        "skipped": skipped,
+        "clause_less": clause_less,
+        "counts": {
+            "eligible": len(eligible),
+            "skipped": len(skipped),
+            "clause_less": len(clause_less),
+        },
+    }
+    return eligible, plan
+
+
 def cmd_verify(args: argparse.Namespace) -> int:
-    config = load_config(_root())
-    return run_crosshair(
-        _target(args.path),
-        args.timeout if args.timeout is not None else config.crosshair_timeout,
-    )
+    plan_requested = getattr(args, "plan", False)
+    pure_only = getattr(args, "pure_only", False)
+    if not plan_requested and not pure_only:
+        config = load_config(_root())
+        return run_crosshair(
+            _target(args.path),
+            args.timeout if args.timeout is not None else config.crosshair_timeout,
+        )
+
+    root, config, result = _scan(args.path)
+    eligible, plan = _verification_preflight(result.symbols)
+    if plan_requested:
+        if not getattr(args, "json", False):
+            print("verify --plan requires --json", file=sys.stderr)
+            return 2
+        _json(
+            {
+                "schema_version": 1,
+                "ok": result.ok,
+                "target": args.path or ".",
+                **plan,
+                "findings": [finding.to_dict() for finding in result.findings],
+            }
+        )
+        return 0 if result.ok else 1
+    if not result.ok:
+        for finding in result.findings:
+            print(f"{finding.level.upper()} {finding.code}: {finding.message}", file=sys.stderr)
+        return 1
+    if not eligible:
+        print("No explicitly pure behavioral declarations are eligible for verification.")
+        return 0
+    timeout = args.timeout if args.timeout is not None else config.crosshair_timeout
+    targets = [f"{root / symbol.path}:{symbol.lineno}" for symbol in eligible]
+    return run_crosshair(_target(args.path), timeout, targets=targets)
 
 
 def cmd_typecheck(args: argparse.Namespace) -> int:
@@ -470,6 +890,16 @@ def build_parser() -> argparse.ArgumentParser:
         p = sub.add_parser(name)
         p.add_argument("path", nargs="?", default=".")
         p.add_argument("--json", action="store_true")
+        if name == "scan":
+            p.add_argument("--summary", action="store_true", help="omit detailed symbol records")
+            p.add_argument("--symbols", action="store_true", help="include detailed symbol records")
+            p.add_argument("--public", action="store_true", help="select public symbols")
+            p.add_argument(
+                "--behavior", action="store_true", help="select symbols with behavior clauses"
+            )
+            p.add_argument(
+                "--effects", action="store_true", help="select symbols with effects metadata"
+            )
         p.set_defaults(func=func)
     p = sub.add_parser("view", help="show a human-readable terminal dashboard")
     p.add_argument("path", nargs="?", default=".")
@@ -479,10 +909,22 @@ def build_parser() -> argparse.ArgumentParser:
     p = sub.add_parser("inspect")
     p.add_argument("symbol")
     p.add_argument("--json", action="store_true")
+    inspect_mode = p.add_mutually_exclusive_group()
+    inspect_mode.add_argument(
+        "--exports", action="store_true", help="inspect public export identities"
+    )
+    inspect_mode.add_argument(
+        "--signature", action="store_true", help="inspect canonical signature data"
+    )
     p.set_defaults(func=cmd_inspect)
     p = sub.add_parser("verify")
     p.add_argument("path", nargs="?", default=".")
     p.add_argument("--timeout", type=_positive_int)
+    p.add_argument(
+        "--pure-only", action="store_true", help="verify explicitly pure declarations only"
+    )
+    p.add_argument("--plan", action="store_true", help="show a non-executing verifier preflight")
+    p.add_argument("--json", action="store_true")
     p.set_defaults(func=cmd_verify)
     p = sub.add_parser("typecheck")
     p.add_argument("path", nargs="?", default=".")

@@ -9,7 +9,7 @@ section: deployment_view
 level: 1
 parent: null
 order: 10
-version: 10
+version: 11
 environment: local development and CI
 maps_building_blocks:
   - block-0050
@@ -20,11 +20,26 @@ source_refs:
   - path: pyproject.toml
     role: implements
     reason:
-      Defines Python support, wheel/sdist packaging, console entry point, and
-      optional extras.
+      Defines Python support, conditional TOML parsing dependency, wheel and sdist
+      packaging, console entry point, and optional extras.
   - path: .github/workflows/tests.yml
     role: validates
     reason: Runs supported Python CI lanes and local repository gates.
+  - path: .github/workflows/codecov.yml
+    role: validates
+    reason: Configures test coverage reporting in CI.
+  - path: .github/workflows/pre-commit.yml
+    role: validates
+    reason: Runs repository pre-commit checks in CI.
+  - path: .github/workflows/python-publish.yml
+    role: implements
+    reason: Defines package publication workflow boundaries.
+  - path: .pre-commit-config.yaml
+    role: implements
+    reason: Defines local source-quality and repository validation hooks.
+  - path: .ruff.toml
+    role: implements
+    reason: Configures Python linting and formatting policy.
   - path: .ledger/contractledger/config.toml
     role: documents
     reason: Stores repository-specific configuration for local execution.

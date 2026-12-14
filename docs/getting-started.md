@@ -12,7 +12,7 @@ Run commands from the repository root. The current working directory is the proj
 
 ```bash
 contractledger init
-contractledger scan --json
+contractledger scan --summary --json
 contractledger check --json
 contractledger view
 ```
@@ -45,7 +45,7 @@ def transfer(source: int, destination: int, amount: int) -> tuple[int, int]:
 Then inspect the source without importing it:
 
 ```bash
-contractledger scan example.py --json
+contractledger scan example.py --summary --json
 contractledger inspect example.py:transfer --json
 contractledger check example.py --json
 ```

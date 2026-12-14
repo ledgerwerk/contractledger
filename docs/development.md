@@ -12,7 +12,7 @@ python -m pip install -e '.[dev,verify,docs,release]'
 python -m pytest
 ruff check .
 basedpyright contractledger
-contractledger scan --json
+contractledger scan --summary --json
 contractledger check --json
 contractledger baseline diff --json
 python -m sphinx -W -b html docs docs/_build/html

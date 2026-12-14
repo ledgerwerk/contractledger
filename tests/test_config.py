@@ -21,6 +21,12 @@ class ConfigTests(unittest.TestCase):
         self.assertFalse(config.require_public)
         self.assertEqual(config.crosshair_timeout, 10)
         self.assertEqual(config.baseline_mode, "manual")
+        self.assertEqual(config.public_mode, "names")
+        self.assertEqual(config.public_modules, ())
+        self.assertFalse(config.protect_signatures)
+        self.assertEqual(config.effects_mode, "warn")
+        self.assertEqual(config.effects_vocabulary, "standard")
+        self.assertEqual(config.effects_allow, ())
 
     def test_valid_config_is_loaded(self):
         with tempfile.TemporaryDirectory() as td:
@@ -35,8 +41,14 @@ include = ["contractledger"]
 exclude = ["tests"]
 [contracts]
 require_public = true
+public_mode = "exports"
+public_modules = ["pkg.api.*", "pkg.errors"]
 [verification]
 crosshair_timeout = 4
+[effects]
+mode = "strict"
+vocabulary = "standard"
+allow = ["project-specific-effect"]
 """,
                 encoding="utf-8",
             )
@@ -46,7 +58,13 @@ crosshair_timeout = 4
         self.assertEqual(config.include, ("contractledger",))
         self.assertEqual(config.exclude, ("tests",))
         self.assertTrue(config.require_public)
+        self.assertEqual(config.public_mode, "exports")
+        self.assertEqual(config.public_modules, ("pkg.api.*", "pkg.errors"))
+        self.assertTrue(config.protect_signatures)
         self.assertEqual(config.crosshair_timeout, 4)
+        self.assertEqual(config.effects_mode, "strict")
+        self.assertEqual(config.effects_vocabulary, "standard")
+        self.assertEqual(config.effects_allow, ("project-specific-effect",))
 
     def test_explicit_baseline_modes_are_loaded(self):
         for mode in ("manual", "managed"):
@@ -79,6 +97,10 @@ crosshair_timeout = 4
             (
                 "schema_version = 1\nbaseline = 1\n",
                 r"\[baseline\] must be a TOML table",
+            ),
+            (
+                "schema_version = 1\neffects = 1\n",
+                r"\[effects\] must be a TOML table",
             ),
         ]
         with tempfile.TemporaryDirectory() as td:
@@ -120,6 +142,25 @@ crosshair_timeout = 4
                 'schema_version = 1\n[baseline]\nmode = "automatic"\n',
                 "baseline.mode must be",
             ),
+            (
+                'schema_version = 1\n[contracts]\npublic_mode = "unknown"\n',
+                "contracts.public_mode",
+            ),
+            (
+                """schema_version = 1
+[contracts]
+protect_signatures = 1
+""",
+                "contracts.protect_signatures",
+            ),
+            (
+                'schema_version = 1\n[contracts]\npublic_modules = "pkg"\n',
+                "contracts.public_modules",
+            ),
+            (
+                'schema_version = 1\n[contracts]\npublic_mode = "exports"\npublic_modules = []\n',
+                "must not be empty",
+            ),
         ]
         with tempfile.TemporaryDirectory() as td:
             root = Path(td)
@@ -128,6 +169,29 @@ crosshair_timeout = 4
             for contents, expected in invalid_configs:
                 with self.subTest(contents=contents):
                     path.write_text(contents, encoding="utf-8")
+                    with self.assertRaisesRegex(ConfigError, expected):
+                        load_config(root)
+
+    def test_invalid_effect_settings_are_rejected(self):
+        cases = [
+            ('mode = "strictish"', "effects.mode"),
+            ('vocabulary = "custom"', "effects.vocabulary"),
+            ('allow = "project-effect"', "effects.allow"),
+            ('allow = ["bad_name"]', "lowercase kebab-case"),
+        ]
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td)
+            path = root / CONFIG_PATH
+            path.parent.mkdir(parents=True)
+            for setting, expected in cases:
+                with self.subTest(setting=setting):
+                    path.write_text(
+                        f"""schema_version = 1
+[effects]
+{setting}
+""",
+                        encoding="utf-8",
+                    )
                     with self.assertRaisesRegex(ConfigError, expected):
                         load_config(root)
 

@@ -21,6 +21,20 @@ CONFIG = Config(
 )
 
 
+def validate_clause(clause: str):
+    with tempfile.TemporaryDirectory() as td:
+        root = Path(td)
+        (root / "module.py").write_text(
+            f'''def example(value: int) -> int:
+    """{clause}"""
+    return value
+''',
+            encoding="utf-8",
+        )
+        symbols = list(discover(root, root, CONFIG).symbols)
+        return validate(symbols, CONFIG)
+
+
 class ContractTests(unittest.TestCase):
     def test_parse_docstring(self):
         clauses, effects = parse_docstring("""
@@ -58,6 +72,45 @@ def inc(x: int) -> int:
             self.assertEqual(symbols[0].symbol, "mod.py:inc")
             self.assertEqual(validate(symbols, CONFIG), [])
 
+    def test_contract_dimensions_distinguish_effects_from_behavior(self):
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td)
+            (root / "module.py").write_text(
+                '''
+def effects_only() -> None:
+    """Effects:
+        pure"""
+
+
+def behavior_only() -> None:
+    """post[]: __return__ is None"""
+
+
+class EffectOnlyClass:
+    """Effects:
+        pure"""
+''',
+                encoding="utf-8",
+            )
+            symbols = {symbol.qualname: symbol for symbol in discover(root, root, CONFIG).symbols}
+
+        effects_only = symbols["effects_only"]
+        self.assertTrue(effects_only.has_declaration)
+        self.assertTrue(effects_only.has_contract)
+        self.assertTrue(effects_only.has_effect_declaration)
+        self.assertFalse(effects_only.has_behavior_contract)
+        self.assertFalse(effects_only.to_dict()["has_behavior_contract"])
+
+        behavior_only = symbols["behavior_only"]
+        self.assertTrue(behavior_only.has_declaration)
+        self.assertTrue(behavior_only.has_behavior_contract)
+        self.assertFalse(behavior_only.has_effect_declaration)
+
+        effect_class = symbols["EffectOnlyClass"]
+        self.assertTrue(effect_class.has_declaration)
+        self.assertTrue(effect_class.has_effect_declaration)
+        self.assertFalse(effect_class.has_behavior_contract)
+
     def test_invalid_expression_is_reported(self):
         with tempfile.TemporaryDirectory() as td:
             root = Path(td)
@@ -73,6 +126,31 @@ def broken(x: int) -> int:
             )
             findings = validate(list(discover(root, root, CONFIG).symbols), CONFIG)
             self.assertEqual(findings[0].code, "invalid-expression")
+
+    def test_post_snapshot_syntax_duplicates_and_unknown_names(self):
+        self.assertEqual(validate_clause("post[value]: __return__ >= value"), [])
+
+        malformed = validate_clause("post[value: __return__ >= value")
+        self.assertEqual([finding.code for finding in malformed], ["invalid-post-snapshot"])
+
+        duplicate = validate_clause("post[value,value]: __return__ >= value")
+        self.assertEqual([finding.code for finding in duplicate], ["duplicate-post-snapshot"])
+
+        unknown = validate_clause("post[missing]: __return__ >= value")
+        self.assertEqual(
+            [(finding.code, finding.level) for finding in unknown],
+            [("unknown-post-snapshot", "warning")],
+        )
+
+    def test_reserved_names_and_simple_raises_declarations_are_linted(self):
+        misspelling = validate_clause("post[]: __retun__ == value")
+        self.assertEqual([finding.code for finding in misspelling], ["reserved-name-typo"])
+
+        self.assertEqual(validate_clause("raises: module.ValueError"), [])
+        invalid_raises = validate_clause("raises: ValueError()")
+        self.assertEqual([finding.code for finding in invalid_raises], ["invalid-raises"])
+        empty_raises = validate_clause("raises:")
+        self.assertEqual([finding.code for finding in empty_raises], ["empty-raises"])
 
     def test_baseline_detects_change(self):
         with tempfile.TemporaryDirectory() as td:

@@ -3,20 +3,23 @@ schema_version: 4
 id: quality-0020
 kind: quality
 type: quality_goal
-title: Zero mandatory runtime dependencies
+title: Minimal runtime dependency footprint
 status: accepted
 section: introduction_and_goals
 order: 40
-version: 6
+version: 10
 priority: 1
 scenario:
-  The project declares no mandatory runtime dependencies; CrossHair and BasedPyright
-  are installed only through the verify extra.
+  Python 3.10 installs conditional tomli support for TOML parsing; Python
+  3.11 and newer use tomllib. CrossHair and BasedPyright are installed only through
+  the optional verify extra.
 body_format: markdown
 source_refs:
   - path: pyproject.toml
     role: implements
-    reason: Declares an empty mandatory dependency list and optional tool groups.
+    reason:
+      Declares conditional tomli for Python 3.10 and optional verifier and development
+      dependencies.
 ---
 
-The native scanner, validator, baseline mechanism, JSON interface, and dashboard use the Python standard library only. Optional analysis tools remain separate extras.
+The native scanner, validator, baseline mechanism, JSON interface, and dashboard keep the runtime dependency footprint minimal. Python 3.10 uses conditional `tomli` for TOML parsing, while Python 3.11 and newer use `tomllib`. CrossHair and BasedPyright remain optional verification tools.

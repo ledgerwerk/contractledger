@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import re
 import sys
 
 if sys.version_info >= (3, 11):
@@ -13,6 +14,9 @@ from typing import Any, Literal, cast
 CONFIG_PATH = Path(".ledger/contractledger/config.toml")
 
 BaselineMode = Literal["manual", "managed"]
+PublicMode = Literal["names", "exports"]
+EffectsMode = Literal["strict", "warn"]
+EffectsVocabulary = Literal["standard"]
 
 DEFAULT_CONFIG = """\
 schema_version = 1
@@ -31,6 +35,14 @@ exclude = [
 
 [contracts]
 require_public = false
+public_mode = "names"
+public_modules = []
+protect_signatures = false
+
+[effects]
+mode = "warn"
+vocabulary = "standard"
+allow = []
 
 [baseline]
 mode = "manual"
@@ -51,6 +63,14 @@ class Config:
     crosshair_timeout: int
     baseline_mode: BaselineMode = "manual"
 
+    public_mode: PublicMode = "names"
+    public_modules: tuple[str, ...] = ()
+
+    protect_signatures: bool = False
+    effects_mode: EffectsMode = "warn"
+    effects_vocabulary: EffectsVocabulary = "standard"
+    effects_allow: tuple[str, ...] = ()
+
 
 class ConfigError(ValueError):
     """Effects:
@@ -68,6 +88,26 @@ def init_config(root: Path) -> Path:
     if not path.exists():
         path.write_text(DEFAULT_CONFIG, encoding="utf-8")
     return path
+
+
+def _effect_settings(
+    effects: dict[str, Any],
+) -> tuple[EffectsMode, EffectsVocabulary, tuple[str, ...]]:
+    mode: object = effects.get("mode", "warn")
+    vocabulary: object = effects.get("vocabulary", "standard")
+    allow_value: object = effects.get("allow", [])
+    if not isinstance(mode, str) or mode not in ("strict", "warn"):
+        raise ConfigError("effects.mode must be either 'strict' or 'warn'")
+    if vocabulary != "standard":
+        raise ConfigError("effects.vocabulary must be 'standard'")
+    if not isinstance(allow_value, list) or not all(
+        isinstance(item, str) for item in cast(list[object], allow_value)
+    ):
+        raise ConfigError("effects.allow must be a list of strings")
+    allow = cast(list[str], allow_value)
+    if any(re.fullmatch(r"[a-z][a-z0-9]*(?:-[a-z0-9]+)*", item) is None for item in allow):
+        raise ConfigError("effects.allow names must use lowercase kebab-case")
+    return mode, "standard", tuple(allow)
 
 
 def load_config(root: Path) -> Config:
@@ -106,10 +146,12 @@ def load_config(root: Path) -> Config:
     contracts_value: object = raw.get("contracts", {})
     verification_value: object = raw.get("verification", {})
     baseline_value: object = cast(object, raw.get("baseline", {}))
+    effects_value: object = raw.get("effects", {})
     for name, section in (
         ("analysis", analysis_value),
         ("contracts", contracts_value),
         ("baseline", baseline_value),
+        ("effects", effects_value),
         ("verification", verification_value),
     ):
         if not isinstance(section, dict):
@@ -118,10 +160,17 @@ def load_config(root: Path) -> Config:
     contracts = cast(dict[str, Any], contracts_value)
     verification = cast(dict[str, Any], verification_value)
     baseline = cast(dict[str, Any], baseline_value)
+    effects = cast(dict[str, Any], effects_value)
+    effects_mode, effects_vocabulary, effects_allow = _effect_settings(effects)
 
     include_value: object = analysis.get("include", [])
     exclude_value: object = analysis.get("exclude", [])
     require_public_value: object = contracts.get("require_public", False)
+    public_mode_value: object = contracts.get("public_mode", "names")
+    public_modules_value: object = contracts.get("public_modules", [])
+    protect_signatures_value: object = contracts.get(
+        "protect_signatures", public_mode_value == "exports"
+    )
     crosshair_timeout_value: object = verification.get("crosshair_timeout", 10)
     baseline_mode_value: object = cast(object, baseline.get("mode", "manual"))
     if not isinstance(include_value, list) or not all(
@@ -134,6 +183,18 @@ def load_config(root: Path) -> Config:
         raise ConfigError("analysis.exclude must be a list of strings")
     if not isinstance(require_public_value, bool):
         raise ConfigError("contracts.require_public must be a boolean")
+    if not isinstance(public_mode_value, str) or public_mode_value not in ("names", "exports"):
+        raise ConfigError("contracts.public_mode must be either 'names' or 'exports'")
+    if not isinstance(public_modules_value, list) or not all(
+        isinstance(item, str) for item in cast(list[object], public_modules_value)
+    ):
+        raise ConfigError("contracts.public_modules must be a list of strings")
+    if not isinstance(protect_signatures_value, bool):
+        raise ConfigError("contracts.protect_signatures must be a boolean")
+    if public_mode_value == "exports" and not public_modules_value:
+        raise ConfigError(
+            "contracts.public_modules must not be empty when public_mode is 'exports'"
+        )
     if not isinstance(baseline_mode_value, str) or baseline_mode_value not in (
         "manual",
         "managed",
@@ -149,6 +210,9 @@ def load_config(root: Path) -> Config:
     exclude = cast(list[str], exclude_value)
     require_public = require_public_value
     baseline_mode = baseline_mode_value
+    public_mode = public_mode_value
+    public_modules = cast(list[str], public_modules_value)
+    protect_signatures = protect_signatures_value
 
     return Config(
         include=tuple(include),
@@ -156,4 +220,10 @@ def load_config(root: Path) -> Config:
         require_public=require_public,
         crosshair_timeout=crosshair_timeout,
         baseline_mode=baseline_mode,
+        public_mode=public_mode,
+        public_modules=tuple(public_modules),
+        protect_signatures=protect_signatures,
+        effects_mode=effects_mode,
+        effects_vocabulary=effects_vocabulary,
+        effects_allow=effects_allow,
     )

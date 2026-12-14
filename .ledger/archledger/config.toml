@@ -110,6 +110,12 @@ exclude = [
   "dist/**",
   "build/**",
   ".ledger/**",
+  ".repairledger/**",
+  "repairledger.toml",
+  "plan.md",
+  "plan.revision.md",
+  "contractledger_taskledger_dogfood_review.md",
+  "docs/architecture.md",
 ]
 max_file_bytes = 1000000
 hash_algorithm = "sha256"

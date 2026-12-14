@@ -9,10 +9,10 @@ section: building_block_view
 level: 2
 parent: block-0050
 order: 40
-version: 12
+version: 13
 diagram: null
 quality_characteristics:
-  - zero mandatory runtime dependencies
+  - minimal compatibility dependency footprint
   - explicit external execution boundary
 tags:
   - optional-tools

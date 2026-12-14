@@ -7,7 +7,7 @@ title: Separate declaration checks from implementation verification
 status: accepted
 section: cross_cutting_concepts
 order: 10
-version: 11
+version: 12
 applies_to:
   - contractledger/contracts.py
   - contractledger/checks.py
@@ -38,8 +38,8 @@ links:
 
 ## Principle
 
-ContractLedger distinguishes declaration inspection from evidence about implementation behavior. The native path parses docstring declarations and validates configured contract syntax without importing targets. Baseline comparison reports declaration drift but does not prove that code satisfies a declaration. Manual mode records a human-approved baseline; explicitly managed mode synchronizes a generated snapshot only after validation. Effects remain descriptive metadata. Optional CrossHair and BasedPyright processes provide separate analyses, with symbolic execution retaining a target-code trust boundary.
+ContractLedger distinguishes declaration inspection from evidence about implementation behavior. The native path parses docstring declarations and validates configured syntax without importing targets. It resolves static public exports, records callable signatures, and compares separately represented behavior clauses and effects metadata. Conservative AST checks can flag directly evidenced contradictions, but they do not provide complete effect inference or prove that code satisfies a declaration. Manual mode records a human-approved baseline; explicitly managed mode synchronizes generated state only after validation. Optional CrossHair and BasedPyright processes provide separate analyses, with symbolic execution retaining a target-code trust boundary.
 
 ## Applies to
 
-Source discovery, declaration validation, manual approval and managed baseline synchronization, machine output, and optional external verification.
+Source discovery, public API and signature tracking, declaration validation, manual approval and managed baseline synchronization, machine output, and optional external verification.

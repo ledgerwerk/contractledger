@@ -9,7 +9,7 @@ section: building_block_view
 level: 1
 parent: block-0074
 order: 10
-version: 36
+version: 39
 interfaces:
   - block-0051
 location:
@@ -39,47 +39,51 @@ source_refs:
     reason: Defines the package, Python support, console entry point, and optional extras.
   - path: README.md
     role: documents
-    reason: States the product purpose and v0.1 boundaries.
+    reason: States the current product purpose, contract-surface model, and safety limits.
 links:
   - rel: relates_to
     target: block-0051
     reason: The public CLI and JSON boundary is the application’s external interface.
   - rel: relates_to
     target: block-0052
-    reason: The component is part of the ContractLedger package decomposition.
+    reason: The CLI orchestration and dashboard are part of the application.
   - rel: relates_to
     target: block-0053
-    reason: The component is part of the ContractLedger package decomposition.
+    reason: AST discovery and declaration checks are part of the application.
   - rel: relates_to
     target: block-0054
-    reason: The component is part of the ContractLedger package decomposition.
+    reason: Configuration and baseline policy are part of the application.
   - rel: relates_to
     target: block-0055
-    reason: The component is part of the ContractLedger package decomposition.
+    reason: Optional verification runners are part of the application.
   - rel: implements
     target: content-0023
-    reason: The package implements the stated ContractLedger v0.1 behavior.
+    reason: The package implements non-importing public contract-surface discovery.
   - rel: implements
     target: content-0024
-    reason: The package implements the stated ContractLedger v0.1 behavior.
+    reason:
+      The package implements declaration validation and configured public-contract
+      checks.
   - rel: implements
     target: content-0025
-    reason: The package implements the stated ContractLedger v0.1 behavior.
+    reason:
+      The package implements explicit repository-wide baseline policy and drift
+      reporting.
   - rel: implements
     target: content-0026
-    reason: The package implements the stated ContractLedger v0.1 behavior.
+    reason: The package implements versioned machine output and deterministic exit behavior.
   - rel: implements
     target: content-0027
-    reason: The package implements the stated ContractLedger v0.1 behavior.
+    reason: The package provides a human dashboard with minimal runtime dependencies.
   - rel: implements
     target: content-0028
-    reason: The package implements the stated ContractLedger v0.1 behavior.
+    reason: The package delegates optional symbolic and type analysis to external tools.
 ---
 
 ## Purpose and responsibility
 
-ContractLedger is a local Python command-line application for discovering and validating declared contracts in a repository. It reads repository configuration, inspects Python source without importing target modules, compares the full repository contract set with the configured baseline snapshot, and reports human-readable or versioned JSON results. Manual mode is the default and requires explicit acceptance; managed mode is opt-in and provides validated synchronization of generated state. Optional symbolic and type analysis runs through separate external tools.
+ContractLedger is a local Python command-line application for discovering and validating declared contracts in a repository. It reads repository configuration, inspects Python source without importing target modules, resolves public exports, records callable signatures, separates behavior clauses from effects metadata, compares the full repository contract set with the configured baseline, and reports human-readable or versioned JSON results. Manual mode requires explicit acceptance; managed mode is opt-in and provides validated synchronization of generated state. Optional symbolic and type analysis runs through separate external tools.
 
 ## Boundary
 
-ContractLedger validates declarations and reports baseline drift. It does not infer effects, prove implementation correctness, or make external verifiers part of its mandatory runtime.
+ContractLedger validates declarations and reports baseline drift. It does not attempt complete effect inference or prove that implementation behavior satisfies declarations. Conservative AST checks may flag directly evidenced contradictions. Effect metadata does not establish safety, and optional external verifiers are not part of the native runtime.

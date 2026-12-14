@@ -1,265 +1,440 @@
 {
-  "contracts": {
+  "mode": "names",
+  "protect_signatures": false,
+  "schema_version": 2,
+  "symbols": {
     "contractledger/baseline.py:BaselineError": {
-      "contract": {
-        "clauses": [],
-        "effects": ["pure"],
-        "symbol": "contractledger/baseline.py:BaselineError"
+      "behavior": {
+        "fingerprint": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+        "payload": []
       },
-      "fingerprint": "40d8a510fe7ca7482c0c2b13d979c3fc480161aa1c70232ecfa3318ef2ded6e0"
+      "definition": "contractledger/baseline.py:BaselineError",
+      "effects": {
+        "fingerprint": "8c85f23c9d90a839f41ae696b2a721431800fe9c706f3cc265eaaad6a4eb277d",
+        "payload": ["pure"]
+      },
+      "signature": null
     },
     "contractledger/baseline.py:accept": {
-      "contract": {
-        "clauses": [],
-        "effects": ["filesystem-write"],
-        "symbol": "contractledger/baseline.py:accept"
+      "behavior": {
+        "fingerprint": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+        "payload": []
       },
-      "fingerprint": "8230168c753022910b7a8fb8091196f32323f330f92f3cf664f6fd39a4561737"
+      "definition": "contractledger/baseline.py:accept",
+      "effects": {
+        "fingerprint": "193b92f469697c6e576792f327aae60354d73a184ea7fbb0078830005b096948",
+        "payload": ["filesystem-read", "filesystem-write"]
+      },
+      "signature": null
     },
     "contractledger/baseline.py:current_contracts": {
-      "contract": {
-        "clauses": [],
-        "effects": ["pure"],
-        "symbol": "contractledger/baseline.py:current_contracts"
+      "behavior": {
+        "fingerprint": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+        "payload": []
       },
-      "fingerprint": "bd4629360011247a1a5add970421c27b2c7b1daf16a1cd6bfc19f9118f260dec"
+      "definition": "contractledger/baseline.py:current_contracts",
+      "effects": {
+        "fingerprint": "8c85f23c9d90a839f41ae696b2a721431800fe9c706f3cc265eaaad6a4eb277d",
+        "payload": ["pure"]
+      },
+      "signature": null
+    },
+    "contractledger/baseline.py:current_snapshot": {
+      "behavior": {
+        "fingerprint": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+        "payload": []
+      },
+      "definition": "contractledger/baseline.py:current_snapshot",
+      "effects": {
+        "fingerprint": "8c85f23c9d90a839f41ae696b2a721431800fe9c706f3cc265eaaad6a4eb277d",
+        "payload": ["pure"]
+      },
+      "signature": null
     },
     "contractledger/baseline.py:diff": {
-      "contract": {
-        "clauses": [],
-        "effects": ["filesystem-read"],
-        "symbol": "contractledger/baseline.py:diff"
+      "behavior": {
+        "fingerprint": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+        "payload": []
       },
-      "fingerprint": "64fcf0c38d552e0220de5c587fb8849152afcb79576eb5af257981fe1291a557"
+      "definition": "contractledger/baseline.py:diff",
+      "effects": {
+        "fingerprint": "73455946548fc6294261f642c4ca31fc503c91f2d66050e584caa5036eedc618",
+        "payload": ["filesystem-read"]
+      },
+      "signature": null
     },
     "contractledger/baseline.py:load": {
-      "contract": {
-        "clauses": [],
-        "effects": ["filesystem-read"],
-        "symbol": "contractledger/baseline.py:load"
+      "behavior": {
+        "fingerprint": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+        "payload": []
       },
-      "fingerprint": "18c5ced295274dfbbad89f561269b0f498410ed9b7efa353d723c424c92248c9"
+      "definition": "contractledger/baseline.py:load",
+      "effects": {
+        "fingerprint": "73455946548fc6294261f642c4ca31fc503c91f2d66050e584caa5036eedc618",
+        "payload": ["filesystem-read"]
+      },
+      "signature": null
     },
     "contractledger/baseline.py:write_snapshot": {
-      "contract": {
-        "clauses": [],
-        "effects": ["filesystem-write"],
-        "symbol": "contractledger/baseline.py:write_snapshot"
+      "behavior": {
+        "fingerprint": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+        "payload": []
       },
-      "fingerprint": "12ec8acd28cd4d9a0d6e7866a04550b5cee120efc9452dc4ca392121b326b01f"
+      "definition": "contractledger/baseline.py:write_snapshot",
+      "effects": {
+        "fingerprint": "193b92f469697c6e576792f327aae60354d73a184ea7fbb0078830005b096948",
+        "payload": ["filesystem-read", "filesystem-write"]
+      },
+      "signature": null
     },
     "contractledger/checks.py:validate": {
-      "contract": {
-        "clauses": [],
-        "effects": ["pure"],
-        "symbol": "contractledger/checks.py:validate"
+      "behavior": {
+        "fingerprint": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+        "payload": []
       },
-      "fingerprint": "ca9aad06e347362ff51264713b383d7a5ca2a39081a86e732b8054375368f9d0"
+      "definition": "contractledger/checks.py:validate",
+      "effects": {
+        "fingerprint": "8c85f23c9d90a839f41ae696b2a721431800fe9c706f3cc265eaaad6a4eb277d",
+        "payload": ["pure"]
+      },
+      "signature": null
     },
     "contractledger/config.py:Config": {
-      "contract": {
-        "clauses": [],
-        "effects": ["pure"],
-        "symbol": "contractledger/config.py:Config"
+      "behavior": {
+        "fingerprint": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+        "payload": []
       },
-      "fingerprint": "4984d6671e20b20e43b48cb57eea4813bc604c04995ba4bc83ab4f16cfc026d9"
+      "definition": "contractledger/config.py:Config",
+      "effects": {
+        "fingerprint": "8c85f23c9d90a839f41ae696b2a721431800fe9c706f3cc265eaaad6a4eb277d",
+        "payload": ["pure"]
+      },
+      "signature": null
     },
     "contractledger/config.py:ConfigError": {
-      "contract": {
-        "clauses": [],
-        "effects": ["pure"],
-        "symbol": "contractledger/config.py:ConfigError"
+      "behavior": {
+        "fingerprint": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+        "payload": []
       },
-      "fingerprint": "3ba3d14be306eac4c385db84879f4e14e5c8c4a63aad97d2aec456a54f0e4d9a"
+      "definition": "contractledger/config.py:ConfigError",
+      "effects": {
+        "fingerprint": "8c85f23c9d90a839f41ae696b2a721431800fe9c706f3cc265eaaad6a4eb277d",
+        "payload": ["pure"]
+      },
+      "signature": null
     },
     "contractledger/config.py:init_config": {
-      "contract": {
-        "clauses": [],
-        "effects": ["filesystem-read", "filesystem-write"],
-        "symbol": "contractledger/config.py:init_config"
+      "behavior": {
+        "fingerprint": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+        "payload": []
       },
-      "fingerprint": "6007e9327155ce0ad65691752a3eeb937435b5c6cd15441d0af1e62b8af7a9e9"
+      "definition": "contractledger/config.py:init_config",
+      "effects": {
+        "fingerprint": "193b92f469697c6e576792f327aae60354d73a184ea7fbb0078830005b096948",
+        "payload": ["filesystem-read", "filesystem-write"]
+      },
+      "signature": null
     },
     "contractledger/config.py:load_config": {
-      "contract": {
-        "clauses": [],
-        "effects": ["filesystem-read"],
-        "symbol": "contractledger/config.py:load_config"
+      "behavior": {
+        "fingerprint": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+        "payload": []
       },
-      "fingerprint": "fdfe6d28cd3be38ec1a503768a02a6b20dd1522c229ebf9a5305565cdfe8b12a"
+      "definition": "contractledger/config.py:load_config",
+      "effects": {
+        "fingerprint": "73455946548fc6294261f642c4ca31fc503c91f2d66050e584caa5036eedc618",
+        "payload": ["filesystem-read"]
+      },
+      "signature": null
     },
     "contractledger/contracts.py:discover": {
-      "contract": {
-        "clauses": [],
-        "effects": ["filesystem-read"],
-        "symbol": "contractledger/contracts.py:discover"
+      "behavior": {
+        "fingerprint": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+        "payload": []
       },
-      "fingerprint": "ff995e3cda90b4f0eec5809319d6d75b313e974efc5ab7528ba91a75357b2382"
+      "definition": "contractledger/contracts.py:discover",
+      "effects": {
+        "fingerprint": "557787e8ea7dca2e8d871cc25ddc39ebf4cf8c0f2afbb49eeb04cd36f360e9da",
+        "payload": ["filesystem-read", "filesystem-write", "cache"]
+      },
+      "signature": null
     },
     "contractledger/contracts.py:parse_docstring": {
-      "contract": {
-        "clauses": [],
-        "effects": ["pure"],
-        "symbol": "contractledger/contracts.py:parse_docstring"
+      "behavior": {
+        "fingerprint": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+        "payload": []
       },
-      "fingerprint": "48014fbd37af647a62272507d30574410580cda425539bfa141021cfc1b16af0"
+      "definition": "contractledger/contracts.py:parse_docstring",
+      "effects": {
+        "fingerprint": "8c85f23c9d90a839f41ae696b2a721431800fe9c706f3cc265eaaad6a4eb277d",
+        "payload": ["pure"]
+      },
+      "signature": null
     },
     "contractledger/model.py:BaselineDiff": {
-      "contract": {
-        "clauses": [],
-        "effects": ["pure"],
-        "symbol": "contractledger/model.py:BaselineDiff"
+      "behavior": {
+        "fingerprint": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+        "payload": []
       },
-      "fingerprint": "e1aeb4f4052f9a556c8850080750862a152bfdd70c4e890dbe38af5922da1da7"
+      "definition": "contractledger/model.py:BaselineDiff",
+      "effects": {
+        "fingerprint": "8c85f23c9d90a839f41ae696b2a721431800fe9c706f3cc265eaaad6a4eb277d",
+        "payload": ["pure"]
+      },
+      "signature": null
     },
     "contractledger/model.py:BaselineDiff.clean": {
-      "contract": {
-        "clauses": [
-          {
-            "expression": "__return__ == (not self.added and not self.changed and not self.removed)",
-            "kind": "post[]",
-            "raw": "post[]: __return__ == (not self.added and not self.changed and not self.removed)"
-          }
-        ],
-        "effects": ["pure"],
-        "symbol": "contractledger/model.py:BaselineDiff.clean"
+      "behavior": {
+        "fingerprint": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+        "payload": []
       },
-      "fingerprint": "c033ba3fd9c9b0f69890f0f5c358cd481f35600f73953ce0ceaf8d5882a70d74"
+      "definition": "contractledger/model.py:BaselineDiff.clean",
+      "effects": {
+        "fingerprint": "8c85f23c9d90a839f41ae696b2a721431800fe9c706f3cc265eaaad6a4eb277d",
+        "payload": ["pure"]
+      },
+      "signature": null
     },
     "contractledger/model.py:BaselineDiff.to_dict": {
-      "contract": {
-        "clauses": [],
-        "effects": ["pure"],
-        "symbol": "contractledger/model.py:BaselineDiff.to_dict"
+      "behavior": {
+        "fingerprint": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+        "payload": []
       },
-      "fingerprint": "c43a0b04df0cd4490a95f82f8433d5d3628e12911f0f4d7e53fac91419bf0185"
+      "definition": "contractledger/model.py:BaselineDiff.to_dict",
+      "effects": {
+        "fingerprint": "8c85f23c9d90a839f41ae696b2a721431800fe9c706f3cc265eaaad6a4eb277d",
+        "payload": ["pure"]
+      },
+      "signature": null
     },
     "contractledger/model.py:Clause": {
-      "contract": {
-        "clauses": [],
-        "effects": ["pure"],
-        "symbol": "contractledger/model.py:Clause"
+      "behavior": {
+        "fingerprint": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+        "payload": []
       },
-      "fingerprint": "bffc9501ca5367023fda067aa45259483ecfdccf0c0b1251dc97d2e7daaa925b"
+      "definition": "contractledger/model.py:Clause",
+      "effects": {
+        "fingerprint": "8c85f23c9d90a839f41ae696b2a721431800fe9c706f3cc265eaaad6a4eb277d",
+        "payload": ["pure"]
+      },
+      "signature": null
     },
     "contractledger/model.py:Clause.to_dict": {
-      "contract": {
-        "clauses": [
+      "behavior": {
+        "fingerprint": "74b4d74775976322bb3c7c29ed436a006b4da676fb9ef660de4eadc7c29d4dea",
+        "payload": [
           {
             "expression": "__return__[\"kind\"] == self.kind",
-            "kind": "post[]",
-            "raw": "post[]: __return__[\"kind\"] == self.kind"
+            "kind": "post[]"
           }
-        ],
-        "effects": ["pure"],
-        "symbol": "contractledger/model.py:Clause.to_dict"
+        ]
       },
-      "fingerprint": "380c2050986d791d067fa5a013f8e75a916ad393a8783636977fe48c68d2412c"
+      "definition": "contractledger/model.py:Clause.to_dict",
+      "effects": {
+        "fingerprint": "8c85f23c9d90a839f41ae696b2a721431800fe9c706f3cc265eaaad6a4eb277d",
+        "payload": ["pure"]
+      },
+      "signature": null
+    },
+    "contractledger/model.py:ExportContract": {
+      "behavior": {
+        "fingerprint": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+        "payload": []
+      },
+      "definition": "contractledger/model.py:ExportContract",
+      "effects": {
+        "fingerprint": "8c85f23c9d90a839f41ae696b2a721431800fe9c706f3cc265eaaad6a4eb277d",
+        "payload": ["pure"]
+      },
+      "signature": null
+    },
+    "contractledger/model.py:ExportContract.to_dict": {
+      "behavior": {
+        "fingerprint": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+        "payload": []
+      },
+      "definition": "contractledger/model.py:ExportContract.to_dict",
+      "effects": {
+        "fingerprint": "8c85f23c9d90a839f41ae696b2a721431800fe9c706f3cc265eaaad6a4eb277d",
+        "payload": ["pure"]
+      },
+      "signature": null
     },
     "contractledger/model.py:Finding": {
-      "contract": {
-        "clauses": [],
-        "effects": ["pure"],
-        "symbol": "contractledger/model.py:Finding"
+      "behavior": {
+        "fingerprint": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+        "payload": []
       },
-      "fingerprint": "a6129d6cfb7e661bf1347b22cfc737e094dbc63548cdab88f0858a080b69ae10"
+      "definition": "contractledger/model.py:Finding",
+      "effects": {
+        "fingerprint": "8c85f23c9d90a839f41ae696b2a721431800fe9c706f3cc265eaaad6a4eb277d",
+        "payload": ["pure"]
+      },
+      "signature": null
     },
     "contractledger/model.py:Finding.to_dict": {
-      "contract": {
-        "clauses": [],
-        "effects": ["pure"],
-        "symbol": "contractledger/model.py:Finding.to_dict"
+      "behavior": {
+        "fingerprint": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+        "payload": []
       },
-      "fingerprint": "845ea88470b97add82996f17876a6eb5a0a92d281fbfe3afe080866b05b58cd3"
+      "definition": "contractledger/model.py:Finding.to_dict",
+      "effects": {
+        "fingerprint": "8c85f23c9d90a839f41ae696b2a721431800fe9c706f3cc265eaaad6a4eb277d",
+        "payload": ["pure"]
+      },
+      "signature": null
     },
     "contractledger/model.py:ScanResult": {
-      "contract": {
-        "clauses": [],
-        "effects": ["pure"],
-        "symbol": "contractledger/model.py:ScanResult"
+      "behavior": {
+        "fingerprint": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+        "payload": []
       },
-      "fingerprint": "18d7b03c463bb299603102ce085a772033073775e1271b453daf94d252b71ade"
+      "definition": "contractledger/model.py:ScanResult",
+      "effects": {
+        "fingerprint": "8c85f23c9d90a839f41ae696b2a721431800fe9c706f3cc265eaaad6a4eb277d",
+        "payload": ["pure"]
+      },
+      "signature": null
     },
     "contractledger/model.py:ScanResult.ok": {
-      "contract": {
-        "clauses": [
+      "behavior": {
+        "fingerprint": "ceba2affad7d4b8a8ee5725feabb9e5b3a6f8c15bb99ef87993cad1c8bccf03d",
+        "payload": [
           {
             "expression": "__return__ == (not any(f.level == \"error\" for f in self.findings))",
-            "kind": "post[]",
-            "raw": "post[]: __return__ == (not any(f.level == \"error\" for f in self.findings))"
+            "kind": "post[]"
           }
-        ],
-        "effects": ["pure"],
-        "symbol": "contractledger/model.py:ScanResult.ok"
+        ]
       },
-      "fingerprint": "5d1bf33d5e213ea8d1e4bd761a7e948bfbcc5402473e411006d3c10714885767"
+      "definition": "contractledger/model.py:ScanResult.ok",
+      "effects": {
+        "fingerprint": "8c85f23c9d90a839f41ae696b2a721431800fe9c706f3cc265eaaad6a4eb277d",
+        "payload": ["pure"]
+      },
+      "signature": null
     },
     "contractledger/model.py:SymbolContract": {
-      "contract": {
-        "clauses": [],
-        "effects": ["pure"],
-        "symbol": "contractledger/model.py:SymbolContract"
+      "behavior": {
+        "fingerprint": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+        "payload": []
       },
-      "fingerprint": "eb7873c757f1a1c3210632e32ea97d2b889b7d1583f3bb3da97522d9028a8bf6"
+      "definition": "contractledger/model.py:SymbolContract",
+      "effects": {
+        "fingerprint": "8c85f23c9d90a839f41ae696b2a721431800fe9c706f3cc265eaaad6a4eb277d",
+        "payload": ["pure"]
+      },
+      "signature": null
     },
     "contractledger/model.py:SymbolContract.contract_payload": {
-      "contract": {
-        "clauses": [
+      "behavior": {
+        "fingerprint": "b2b0d83f246a6104f1142bd27a68c9f9352a99d707429011990ab31df22801a3",
+        "payload": [
           {
             "expression": "__return__[\"symbol\"] == self.symbol",
-            "kind": "post[]",
-            "raw": "post[]: __return__[\"symbol\"] == self.symbol"
+            "kind": "post[]"
           }
-        ],
-        "effects": ["pure"],
-        "symbol": "contractledger/model.py:SymbolContract.contract_payload"
+        ]
       },
-      "fingerprint": "cf03e5876997f411bbdf153696f44a2e30ef92c4550970813e536d3a1ebbdbc7"
+      "definition": "contractledger/model.py:SymbolContract.contract_payload",
+      "effects": {
+        "fingerprint": "8c85f23c9d90a839f41ae696b2a721431800fe9c706f3cc265eaaad6a4eb277d",
+        "payload": ["pure"]
+      },
+      "signature": null
+    },
+    "contractledger/model.py:SymbolContract.has_behavior_contract": {
+      "behavior": {
+        "fingerprint": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+        "payload": []
+      },
+      "definition": "contractledger/model.py:SymbolContract.has_behavior_contract",
+      "effects": {
+        "fingerprint": "8c85f23c9d90a839f41ae696b2a721431800fe9c706f3cc265eaaad6a4eb277d",
+        "payload": ["pure"]
+      },
+      "signature": null
     },
     "contractledger/model.py:SymbolContract.has_contract": {
-      "contract": {
-        "clauses": [
+      "behavior": {
+        "fingerprint": "7ebebb4fe58baaa438cd4943c2c939a22be7378abf1513ae42a11a60a30c3b1e",
+        "payload": [
           {
             "expression": "__return__ == bool(self.clauses or self.effects)",
-            "kind": "post[]",
-            "raw": "post[]: __return__ == bool(self.clauses or self.effects)"
+            "kind": "post[]"
           }
-        ],
-        "effects": ["pure"],
-        "symbol": "contractledger/model.py:SymbolContract.has_contract"
+        ]
       },
-      "fingerprint": "c18d8ca28e6f6a1ff8fb0ad1637f950d82afe12dae304f67caeae8bee64cdf4e"
+      "definition": "contractledger/model.py:SymbolContract.has_contract",
+      "effects": {
+        "fingerprint": "8c85f23c9d90a839f41ae696b2a721431800fe9c706f3cc265eaaad6a4eb277d",
+        "payload": ["pure"]
+      },
+      "signature": null
+    },
+    "contractledger/model.py:SymbolContract.has_declaration": {
+      "behavior": {
+        "fingerprint": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+        "payload": []
+      },
+      "definition": "contractledger/model.py:SymbolContract.has_declaration",
+      "effects": {
+        "fingerprint": "8c85f23c9d90a839f41ae696b2a721431800fe9c706f3cc265eaaad6a4eb277d",
+        "payload": ["pure"]
+      },
+      "signature": null
+    },
+    "contractledger/model.py:SymbolContract.has_effect_declaration": {
+      "behavior": {
+        "fingerprint": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+        "payload": []
+      },
+      "definition": "contractledger/model.py:SymbolContract.has_effect_declaration",
+      "effects": {
+        "fingerprint": "8c85f23c9d90a839f41ae696b2a721431800fe9c706f3cc265eaaad6a4eb277d",
+        "payload": ["pure"]
+      },
+      "signature": null
     },
     "contractledger/model.py:SymbolContract.to_dict": {
-      "contract": {
-        "clauses": [],
-        "effects": ["pure"],
-        "symbol": "contractledger/model.py:SymbolContract.to_dict"
+      "behavior": {
+        "fingerprint": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+        "payload": []
       },
-      "fingerprint": "f77efdd22e36bdc2e69d667331bdb79d94667f21275205e6a0231f8470869c32"
+      "definition": "contractledger/model.py:SymbolContract.to_dict",
+      "effects": {
+        "fingerprint": "8c85f23c9d90a839f41ae696b2a721431800fe9c706f3cc265eaaad6a4eb277d",
+        "payload": ["pure"]
+      },
+      "signature": null
     },
     "contractledger/view.py:DashboardData": {
-      "contract": {
-        "clauses": [],
-        "effects": ["pure"],
-        "symbol": "contractledger/view.py:DashboardData"
+      "behavior": {
+        "fingerprint": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+        "payload": []
       },
-      "fingerprint": "cca83e78bbdbb13bcc15469f934d889657b824948a557a73170b8fb0ca8c9cc9"
+      "definition": "contractledger/view.py:DashboardData",
+      "effects": {
+        "fingerprint": "8c85f23c9d90a839f41ae696b2a721431800fe9c706f3cc265eaaad6a4eb277d",
+        "payload": ["pure"]
+      },
+      "signature": null
     },
     "contractledger/view.py:render_dashboard": {
-      "contract": {
-        "clauses": [
+      "behavior": {
+        "fingerprint": "54a17ddb1b6fb5f6db291fb0bd899b21ad0a59b6438c7edeb7ee2da7dbcb211c",
+        "payload": [
           {
             "expression": "len(__return__) > 0",
-            "kind": "post[]",
-            "raw": "post[]: len(__return__) > 0"
+            "kind": "post[]"
           }
-        ],
-        "effects": ["pure"],
-        "symbol": "contractledger/view.py:render_dashboard"
+        ]
       },
-      "fingerprint": "9f0c2493899e96ce1019dddba3fa570d00b297a6359a4befb76de9cb8b2e45f1"
+      "definition": "contractledger/view.py:render_dashboard",
+      "effects": {
+        "fingerprint": "8c85f23c9d90a839f41ae696b2a721431800fe9c706f3cc265eaaad6a4eb277d",
+        "payload": ["pure"]
+      },
+      "signature": null
     }
-  },
-  "schema_version": 1
+  }
 }
