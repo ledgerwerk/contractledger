@@ -767,7 +767,7 @@ def effectful_contract() -> int:
 
         self.assertEqual(status, 0)
         run_crosshair.assert_called_once_with(
-            root,
+            root.resolve(),
             7,
             targets=[f"{root / 'module.py'}:1"],
         )
