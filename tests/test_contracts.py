@@ -9,7 +9,7 @@ from unittest.mock import patch
 
 from contractledger.baseline import accept, diff
 from contractledger.checks import validate
-from contractledger.config import Config
+from contractledger.config import Config, load_config
 from contractledger.contracts import discover, parse_docstring
 from contractledger.model import Clause
 
@@ -71,6 +71,32 @@ def inc(x: int) -> int:
             self.assertEqual(len(symbols), 1)
             self.assertEqual(symbols[0].symbol, "mod.py:inc")
             self.assertEqual(validate(symbols, CONFIG), [])
+
+    def test_all_public_functions_have_behavior_contracts(self):
+        root = Path(__file__).parents[1]
+        result = discover(root, root, load_config(root))
+        missing = [
+            symbol.symbol
+            for symbol in result.symbols
+            if symbol.is_public
+            and symbol.kind in ("function", "async_function")
+            and not symbol.has_behavior_contract
+        ]
+        self.assertEqual(missing, [])
+
+    def test_all_public_classes_have_invariants(self):
+        root = Path(__file__).parents[1]
+        config = load_config(root)
+        result = discover(root, root, config)
+        missing = [
+            symbol.symbol
+            for symbol in result.symbols
+            if symbol.is_public
+            and symbol.kind == "class"
+            and not any(clause.kind == "inv" for clause in symbol.clauses)
+        ]
+        self.assertEqual(missing, [])
+        self.assertEqual(validate(list(result.symbols), config, result.exports), [])
 
     def test_contract_dimensions_distinguish_effects_from_behavior(self):
         with tempfile.TemporaryDirectory() as td:

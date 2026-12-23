@@ -5,8 +5,13 @@
   "symbols": {
     "contractledger/baseline.py:BaselineError": {
       "behavior": {
-        "fingerprint": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
-        "payload": []
+        "fingerprint": "000aa853018925fde9b797de6c763f39b0efff0de42a1cad60ba1d3321bc31c8",
+        "payload": [
+          {
+            "expression": "bool(self.code) and bool(self.args) and bool(self.args[0])",
+            "kind": "inv"
+          }
+        ]
       },
       "definition": "contractledger/baseline.py:BaselineError",
       "effects": {
@@ -17,8 +22,13 @@
     },
     "contractledger/baseline.py:accept": {
       "behavior": {
-        "fingerprint": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
-        "payload": []
+        "fingerprint": "8c5f71a87a7679062b39ab1f8157f4f450d5571b5adfb850ee5573ea2ebda7e2",
+        "payload": [
+          {
+            "expression": "__return__ == root / BASELINE_PATH and __return__.is_file()",
+            "kind": "post[]"
+          }
+        ]
       },
       "definition": "contractledger/baseline.py:accept",
       "effects": {
@@ -29,8 +39,13 @@
     },
     "contractledger/baseline.py:current_contracts": {
       "behavior": {
-        "fingerprint": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
-        "payload": []
+        "fingerprint": "781ea55804465ca2c280f8bad49c4f96ab6ca6beec558aec9e0d14d17e8ab3d7",
+        "payload": [
+          {
+            "expression": "all(entry[\"contract\"][\"symbol\"] == symbol for symbol, entry in __return__.items())",
+            "kind": "post[]"
+          }
+        ]
       },
       "definition": "contractledger/baseline.py:current_contracts",
       "effects": {
@@ -41,8 +56,13 @@
     },
     "contractledger/baseline.py:current_snapshot": {
       "behavior": {
-        "fingerprint": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
-        "payload": []
+        "fingerprint": "f9e3282a8f0aa93fd63db9cae7486be70ab13ca64cf34ceb9328d64075510620",
+        "payload": [
+          {
+            "expression": "__return__[\"schema_version\"] == 2 and __return__[\"mode\"] == config.public_mode and __return__[\"protect_signatures\"] == config.protect_signatures",
+            "kind": "post[]"
+          }
+        ]
       },
       "definition": "contractledger/baseline.py:current_snapshot",
       "effects": {
@@ -53,8 +73,13 @@
     },
     "contractledger/baseline.py:diff": {
       "behavior": {
-        "fingerprint": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
-        "payload": []
+        "fingerprint": "22b980b133f938309322573d2befd6596907582f82ab29d4fb6c0c1fddc75f8c",
+        "payload": [
+          {
+            "expression": "__return__.added == sorted(__return__.added) and __return__.changed == sorted(__return__.changed) and __return__.removed == sorted(__return__.removed) and __return__.api_added == sorted(__return__.api_added) and __return__.api_removed == sorted(__return__.api_removed) and __return__.api_retargeted == sorted(__return__.api_retargeted) and __return__.signature_changed == sorted(__return__.signature_changed) and __return__.behavior_changed == sorted(__return__.behavior_changed) and __return__.effects_changed == sorted(__return__.effects_changed)",
+            "kind": "post[]"
+          }
+        ]
       },
       "definition": "contractledger/baseline.py:diff",
       "effects": {
@@ -65,8 +90,13 @@
     },
     "contractledger/baseline.py:load": {
       "behavior": {
-        "fingerprint": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
-        "payload": []
+        "fingerprint": "f948daca71ef2b7fe44bfcb9332a53bdac9295641f990dbeec00d955ccd88218",
+        "payload": [
+          {
+            "expression": "__return__ is None or __return__[\"schema_version\"] in (1, 2)",
+            "kind": "post[]"
+          }
+        ]
       },
       "definition": "contractledger/baseline.py:load",
       "effects": {
@@ -77,8 +107,13 @@
     },
     "contractledger/baseline.py:write_snapshot": {
       "behavior": {
-        "fingerprint": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
-        "payload": []
+        "fingerprint": "8c5f71a87a7679062b39ab1f8157f4f450d5571b5adfb850ee5573ea2ebda7e2",
+        "payload": [
+          {
+            "expression": "__return__ == root / BASELINE_PATH and __return__.is_file()",
+            "kind": "post[]"
+          }
+        ]
       },
       "definition": "contractledger/baseline.py:write_snapshot",
       "effects": {
@@ -89,8 +124,13 @@
     },
     "contractledger/checks.py:validate": {
       "behavior": {
-        "fingerprint": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
-        "payload": []
+        "fingerprint": "ad36c61c1aca0e5302b5ed538ef1c2a57832badd6da0c076f9f9ed368d128b02",
+        "payload": [
+          {
+            "expression": "all(finding.level in (\"error\", \"warning\") and bool(finding.code) for finding in __return__)",
+            "kind": "post[]"
+          }
+        ]
       },
       "definition": "contractledger/checks.py:validate",
       "effects": {
@@ -101,8 +141,13 @@
     },
     "contractledger/config.py:Config": {
       "behavior": {
-        "fingerprint": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
-        "payload": []
+        "fingerprint": "f43b98d910bc7b71ae9b129721113c576ad08657da1905fa5380bfab8469c503",
+        "payload": [
+          {
+            "expression": "self.crosshair_timeout > 0 and self.baseline_mode in (\"manual\", \"managed\") and self.public_mode in (\"names\", \"exports\") and self.effects_mode in (\"strict\", \"warn\") and self.effects_vocabulary == \"standard\" and (self.public_mode != \"exports\" or bool(self.public_modules))",
+            "kind": "inv"
+          }
+        ]
       },
       "definition": "contractledger/config.py:Config",
       "effects": {
@@ -113,8 +158,13 @@
     },
     "contractledger/config.py:ConfigError": {
       "behavior": {
-        "fingerprint": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
-        "payload": []
+        "fingerprint": "dd0e02ed1c21d502f26c042dc79e4a0e276e7b3bf33b9d18f9b7c80607440385",
+        "payload": [
+          {
+            "expression": "self.code == \"invalid-config\" and bool(self.args) and bool(self.args[0])",
+            "kind": "inv"
+          }
+        ]
       },
       "definition": "contractledger/config.py:ConfigError",
       "effects": {
@@ -125,8 +175,13 @@
     },
     "contractledger/config.py:init_config": {
       "behavior": {
-        "fingerprint": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
-        "payload": []
+        "fingerprint": "713b19fb09fe490b7053f9ec9aaf6f3488be7f598369a0bf5de9413dc1445143",
+        "payload": [
+          {
+            "expression": "__return__ == root / CONFIG_PATH and __return__.exists()",
+            "kind": "post[]"
+          }
+        ]
       },
       "definition": "contractledger/config.py:init_config",
       "effects": {
@@ -137,8 +192,13 @@
     },
     "contractledger/config.py:load_config": {
       "behavior": {
-        "fingerprint": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
-        "payload": []
+        "fingerprint": "d937274ea087f8242bbcc3e86afc09d3409648dbad95e9e65f342f561015ff7c",
+        "payload": [
+          {
+            "expression": "__return__.crosshair_timeout > 0 and __return__.public_mode in (\"names\", \"exports\") and __return__.baseline_mode in (\"manual\", \"managed\") and (__return__.public_mode != \"exports\" or bool(__return__.public_modules))",
+            "kind": "post[]"
+          }
+        ]
       },
       "definition": "contractledger/config.py:load_config",
       "effects": {
@@ -149,8 +209,13 @@
     },
     "contractledger/contracts.py:discover": {
       "behavior": {
-        "fingerprint": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
-        "payload": []
+        "fingerprint": "c79beedd93012eba653095c022fa46e1513b8d4582a8cf16dbd0bb95854375fc",
+        "payload": [
+          {
+            "expression": "__return__.symbols == tuple(sorted(__return__.symbols, key=lambda symbol: (symbol.path, symbol.lineno, symbol.qualname)))",
+            "kind": "post[]"
+          }
+        ]
       },
       "definition": "contractledger/contracts.py:discover",
       "effects": {
@@ -161,8 +226,13 @@
     },
     "contractledger/contracts.py:parse_docstring": {
       "behavior": {
-        "fingerprint": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
-        "payload": []
+        "fingerprint": "7ec5f63d414baf7ac16986af0840bfb0f3eb20406e5a50127ef163ec1980e03c",
+        "payload": [
+          {
+            "expression": "len(__return__) == 2 and len(__return__[1]) == len(set(__return__[1])) and all(clause.kind in (\"pre\", \"inv\", \"raises\") or clause.kind == \"post\" or clause.kind.startswith(\"post[\") or clause.kind.startswith(\"post \") for clause in __return__[0])",
+            "kind": "post[]"
+          }
+        ]
       },
       "definition": "contractledger/contracts.py:parse_docstring",
       "effects": {
@@ -173,8 +243,13 @@
     },
     "contractledger/model.py:BaselineDiff": {
       "behavior": {
-        "fingerprint": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
-        "payload": []
+        "fingerprint": "873648fbbd38f189961d6640e0373af5f298bce3f9e58993df7b7269e0ccf8b5",
+        "payload": [
+          {
+            "expression": "self.clean == (not any((self.added, self.changed, self.removed, self.api_added, self.api_removed, self.api_retargeted, self.signature_changed, self.behavior_changed, self.effects_changed, self.mode_changed, self.signature_protection_changed)))",
+            "kind": "inv"
+          }
+        ]
       },
       "definition": "contractledger/model.py:BaselineDiff",
       "effects": {
@@ -185,8 +260,13 @@
     },
     "contractledger/model.py:BaselineDiff.clean": {
       "behavior": {
-        "fingerprint": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
-        "payload": []
+        "fingerprint": "525995c4fbf775a9b77c19f380ba01286c84835f9886e6a464b22a663d1e7a25",
+        "payload": [
+          {
+            "expression": "__return__ == (not any((self.added, self.changed, self.removed, self.api_added, self.api_removed, self.api_retargeted, self.signature_changed, self.behavior_changed, self.effects_changed, self.mode_changed, self.signature_protection_changed)))",
+            "kind": "post[]"
+          }
+        ]
       },
       "definition": "contractledger/model.py:BaselineDiff.clean",
       "effects": {
@@ -197,8 +277,13 @@
     },
     "contractledger/model.py:BaselineDiff.to_dict": {
       "behavior": {
-        "fingerprint": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
-        "payload": []
+        "fingerprint": "3901b283eb6b339e4e0c11c153b43c1d4597bc6e1a82c2a70eabb968484e85c4",
+        "payload": [
+          {
+            "expression": "__return__[\"clean\"] == self.clean and __return__[\"added\"] == sorted(self.added) and __return__[\"changed\"] == sorted(self.changed) and __return__[\"removed\"] == sorted(self.removed) and __return__[\"api_added\"] == sorted(self.api_added) and __return__[\"api_removed\"] == sorted(self.api_removed) and __return__[\"api_retargeted\"] == sorted(self.api_retargeted) and __return__[\"signature_changed\"] == sorted(self.signature_changed) and __return__[\"behavior_changed\"] == sorted(self.behavior_changed) and __return__[\"effects_changed\"] == sorted(self.effects_changed)",
+            "kind": "post[]"
+          }
+        ]
       },
       "definition": "contractledger/model.py:BaselineDiff.to_dict",
       "effects": {
@@ -209,8 +294,13 @@
     },
     "contractledger/model.py:Clause": {
       "behavior": {
-        "fingerprint": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
-        "payload": []
+        "fingerprint": "a3ee581af51266dcd9bc67fd9d86b74eb59c8eb5ee2e023defaac332f45a0c21",
+        "payload": [
+          {
+            "expression": "(self.kind in (\"pre\", \"inv\", \"raises\") or self.kind == \"post\" or self.kind.startswith(\"post[\") or self.kind.startswith(\"post \")) and \":\" in self.raw and self.raw.split(\":\", 1)[0].strip() == self.kind and self.expression == self.raw.split(\":\", 1)[1].strip()",
+            "kind": "inv"
+          }
+        ]
       },
       "definition": "contractledger/model.py:Clause",
       "effects": {
@@ -238,8 +328,13 @@
     },
     "contractledger/model.py:ExportContract": {
       "behavior": {
-        "fingerprint": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
-        "payload": []
+        "fingerprint": "c6c680a93033332e67b661922604e8baac8e8d85db0cea9132949d9a445f1812",
+        "payload": [
+          {
+            "expression": "self.symbol == f\"{self.module}:{self.name}\" and bool(self.name) and bool(self.resolution_chain) and self.resolution_chain[0] == self.symbol",
+            "kind": "inv"
+          }
+        ]
       },
       "definition": "contractledger/model.py:ExportContract",
       "effects": {
@@ -250,8 +345,13 @@
     },
     "contractledger/model.py:ExportContract.to_dict": {
       "behavior": {
-        "fingerprint": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
-        "payload": []
+        "fingerprint": "d38eb433fdbb65129d7c1392e80759ac943895dd1ecc42bc518502430eb0e901",
+        "payload": [
+          {
+            "expression": "__return__[\"symbol\"] == self.symbol and __return__[\"definition\"] == self.definition",
+            "kind": "post[]"
+          }
+        ]
       },
       "definition": "contractledger/model.py:ExportContract.to_dict",
       "effects": {
@@ -262,8 +362,13 @@
     },
     "contractledger/model.py:Finding": {
       "behavior": {
-        "fingerprint": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
-        "payload": []
+        "fingerprint": "e232a35766c8cb19aa6d20a12d23bcd38b65dd300bad9ddfcfce098063a9e875",
+        "payload": [
+          {
+            "expression": "self.level in (\"error\", \"warning\") and bool(self.code) and bool(self.message) and (self.symbol is None or bool(self.symbol))",
+            "kind": "inv"
+          }
+        ]
       },
       "definition": "contractledger/model.py:Finding",
       "effects": {
@@ -274,8 +379,13 @@
     },
     "contractledger/model.py:Finding.to_dict": {
       "behavior": {
-        "fingerprint": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
-        "payload": []
+        "fingerprint": "c21e83de6148ea0ba11cc3ed611a2dcf1b9992232049e9dae2edd14f830826a4",
+        "payload": [
+          {
+            "expression": "__return__[\"level\"] == self.level and __return__[\"code\"] == self.code and __return__[\"symbol\"] == self.symbol and __return__[\"message\"] == self.message",
+            "kind": "post[]"
+          }
+        ]
       },
       "definition": "contractledger/model.py:Finding.to_dict",
       "effects": {
@@ -286,8 +396,13 @@
     },
     "contractledger/model.py:ScanResult": {
       "behavior": {
-        "fingerprint": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
-        "payload": []
+        "fingerprint": "c441211456432c9b62dbd74ad874c94681df943a94a80e53c635df08ee6b7a7d",
+        "payload": [
+          {
+            "expression": "self.ok == (not any(f.level == \"error\" for f in self.findings))",
+            "kind": "inv"
+          }
+        ]
       },
       "definition": "contractledger/model.py:ScanResult",
       "effects": {
@@ -315,8 +430,13 @@
     },
     "contractledger/model.py:SymbolContract": {
       "behavior": {
-        "fingerprint": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
-        "payload": []
+        "fingerprint": "ff436354e34c74e767fc8826b8abdc545b4f7b908167338d5314e26257d83549",
+        "payload": [
+          {
+            "expression": "self.symbol == f\"{self.path}:{self.qualname}\" and self.lineno > 0 and self.end_lineno >= self.lineno and (self.kind != \"class\" or all(clause.kind == \"inv\" for clause in self.clauses))",
+            "kind": "inv"
+          }
+        ]
       },
       "definition": "contractledger/model.py:SymbolContract",
       "effects": {
@@ -344,8 +464,13 @@
     },
     "contractledger/model.py:SymbolContract.has_behavior_contract": {
       "behavior": {
-        "fingerprint": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
-        "payload": []
+        "fingerprint": "f6aaf37935b9678d40aed209e299dfa65d278823af291c28268d8009ee6811e6",
+        "payload": [
+          {
+            "expression": "__return__ == bool(self.clauses)",
+            "kind": "post[]"
+          }
+        ]
       },
       "definition": "contractledger/model.py:SymbolContract.has_behavior_contract",
       "effects": {
@@ -373,8 +498,13 @@
     },
     "contractledger/model.py:SymbolContract.has_declaration": {
       "behavior": {
-        "fingerprint": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
-        "payload": []
+        "fingerprint": "73da5d40ca2d79d31aa7293c24eb0c28762de34dcd2a7332d5e02363a0738571",
+        "payload": [
+          {
+            "expression": "__return__ == (self.has_behavior_contract or self.has_effect_declaration)",
+            "kind": "post[]"
+          }
+        ]
       },
       "definition": "contractledger/model.py:SymbolContract.has_declaration",
       "effects": {
@@ -385,8 +515,13 @@
     },
     "contractledger/model.py:SymbolContract.has_effect_declaration": {
       "behavior": {
-        "fingerprint": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
-        "payload": []
+        "fingerprint": "ed153bfef9153c99c86b4f34f7bb8a1a9f7bede91c41dcf6f88e5249db42353f",
+        "payload": [
+          {
+            "expression": "__return__ == bool(self.effects)",
+            "kind": "post[]"
+          }
+        ]
       },
       "definition": "contractledger/model.py:SymbolContract.has_effect_declaration",
       "effects": {
@@ -397,8 +532,13 @@
     },
     "contractledger/model.py:SymbolContract.to_dict": {
       "behavior": {
-        "fingerprint": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
-        "payload": []
+        "fingerprint": "05971cc74ed0d33e32fd62141b18f624e122f4ea239975ba9c3a65c842137b50",
+        "payload": [
+          {
+            "expression": "__return__[\"has_contract\"] == self.has_contract and __return__[\"has_declaration\"] == self.has_declaration and __return__[\"has_behavior_contract\"] == self.has_behavior_contract and __return__[\"has_effect_declaration\"] == self.has_effect_declaration",
+            "kind": "post[]"
+          }
+        ]
       },
       "definition": "contractledger/model.py:SymbolContract.to_dict",
       "effects": {
@@ -409,8 +549,13 @@
     },
     "contractledger/view.py:DashboardData": {
       "behavior": {
-        "fingerprint": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
-        "payload": []
+        "fingerprint": "0a17b6793e738e74cb99a699fce8c3a65260a769699e9de9978fdb65807b6a9d",
+        "payload": [
+          {
+            "expression": "self.contracted <= self.symbols and self.public_contracted <= self.public_symbols and self.public_symbols <= self.symbols and self.public_classes <= self.public_symbols and self.public_behavior <= self.public_symbols and self.public_effects <= self.public_symbols and self.behavior <= self.symbols and self.effects <= self.symbols and self.classes_with_invariants <= self.classes and self.public_classes_with_invariants <= self.public_classes and self.public_effects_only <= self.public_symbols and self.public_api_functions_without_behavior <= self.public_symbols and self.public_postconditions_without_return <= self.public_symbols and self.baseline_present == (self.baseline_clean is not None)",
+            "kind": "inv"
+          }
+        ]
       },
       "definition": "contractledger/view.py:DashboardData",
       "effects": {
@@ -421,10 +566,10 @@
     },
     "contractledger/view.py:render_dashboard": {
       "behavior": {
-        "fingerprint": "54a17ddb1b6fb5f6db291fb0bd899b21ad0a59b6438c7edeb7ee2da7dbcb211c",
+        "fingerprint": "406c1cc038725747c9e5ad34fa307f52eac83c36e4d6aaa4b350e741e22544e0",
         "payload": [
           {
-            "expression": "len(__return__) > 0",
+            "expression": "__return__.startswith(\"\u256d\") and \"Public surface\" in __return__",
             "kind": "post[]"
           }
         ]

@@ -16,7 +16,9 @@ BASELINE_PATH = Path(".ledger/contractledger/baseline.json")
 
 
 class BaselineError(ValueError):
-    """Effects:
+    """inv: bool(self.code) and bool(self.args) and bool(self.args[0])
+
+    Effects:
     pure"""
 
     def __init__(self, code: str, message: str) -> None:
@@ -32,6 +34,7 @@ def _fingerprint(payload: object) -> str:
 def current_contracts(symbols: Iterable[SymbolContract]) -> dict[str, dict[str, Any]]:
     """Build the schema-1 contract payload map.
 
+    post[]: all(entry["contract"]["symbol"] == symbol for symbol, entry in __return__.items())
     Effects:
     pure"""
     result: dict[str, dict[str, Any]] = {}
@@ -56,8 +59,9 @@ def current_snapshot(
 ) -> dict[str, Any]:
     """Build the schema-2 baseline categories for the configured public mode.
 
+    post[]: __return__["schema_version"] == 2 and __return__["mode"] == config.public_mode and __return__["protect_signatures"] == config.protect_signatures
     Effects:
-    pure"""
+    pure"""  # noqa: E501
     symbol_list = tuple(symbols)
     symbol_by_id = {symbol.symbol: symbol for symbol in symbol_list}
     records: dict[str, dict[str, Any]] = {}
@@ -112,6 +116,7 @@ def write_snapshot(
 ) -> Path:
     """Write a deterministic schema-2 snapshot atomically.
 
+    post[]: __return__ == root / BASELINE_PATH and __return__.is_file()
     Effects:
     filesystem-read
     filesystem-write"""
@@ -154,7 +159,9 @@ def accept(
     config: Config | None = None,
     exports: Iterable[ExportContract] = (),
 ) -> Path:
-    """Effects:
+    """post[]: __return__ == root / BASELINE_PATH and __return__.is_file()
+
+    Effects:
     filesystem-read
     filesystem-write"""
     return write_snapshot(root, symbols, config, exports)
@@ -264,6 +271,7 @@ def _load_schema2(data: dict[str, Any]) -> None:
 def load(root: Path) -> dict[str, Any] | None:
     """Read and validate a schema-1 or schema-2 baseline.
 
+    post[]: __return__ is None or __return__["schema_version"] in (1, 2)
     Effects:
     filesystem-read"""
     path = root / BASELINE_PATH
@@ -369,8 +377,9 @@ def diff(
 ) -> BaselineDiff:
     """Compare current contracts with either supported baseline schema.
 
+    post[]: __return__.added == sorted(__return__.added) and __return__.changed == sorted(__return__.changed) and __return__.removed == sorted(__return__.removed) and __return__.api_added == sorted(__return__.api_added) and __return__.api_removed == sorted(__return__.api_removed) and __return__.api_retargeted == sorted(__return__.api_retargeted) and __return__.signature_changed == sorted(__return__.signature_changed) and __return__.behavior_changed == sorted(__return__.behavior_changed) and __return__.effects_changed == sorted(__return__.effects_changed)
     Effects:
-    filesystem-read"""
+    filesystem-read"""  # noqa: E501
     if config is None:
         config = load_config(root)
     existing = load(root)

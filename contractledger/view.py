@@ -11,8 +11,10 @@ _ANSI_RE = re.compile(r"\x1b\[[0-9;]*m")
 
 @dataclass(frozen=True)
 class DashboardData:
-    """Effects:
-    pure"""
+    """inv: self.contracted <= self.symbols and self.public_contracted <= self.public_symbols and self.public_symbols <= self.symbols and self.public_classes <= self.public_symbols and self.public_behavior <= self.public_symbols and self.public_effects <= self.public_symbols and self.behavior <= self.symbols and self.effects <= self.symbols and self.classes_with_invariants <= self.classes and self.public_classes_with_invariants <= self.public_classes and self.public_effects_only <= self.public_symbols and self.public_api_functions_without_behavior <= self.public_symbols and self.public_postconditions_without_return <= self.public_symbols and self.baseline_present == (self.baseline_clean is not None)
+
+    Effects:
+    pure"""  # noqa: E501
 
     version: str
     target: str
@@ -157,7 +159,7 @@ def _drift_lines(data: DashboardData, palette: _Palette) -> list[str]:
 
 
 def render_dashboard(data: DashboardData, *, width: int = 96, color: bool = False) -> str:
-    """post[]: len(__return__) > 0
+    """post[]: __return__.startswith("╭") and "Public surface" in __return__
     Effects:
         pure"""
     width = max(72, min(width, 120))

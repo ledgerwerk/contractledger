@@ -33,8 +33,10 @@ def _parse_clause(line: str) -> Clause | None:
 def parse_docstring(
     docstring: str | None,
 ) -> tuple[tuple[Clause, ...], tuple[str, ...]]:
-    """Effects:
-    pure"""
+    """post[]: len(__return__) == 2 and len(__return__[1]) == len(set(__return__[1])) and all(clause.kind in ("pre", "inv", "raises") or clause.kind == "post" or clause.kind.startswith("post[") or clause.kind.startswith("post ") for clause in __return__[0])
+
+    Effects:
+    pure"""  # noqa: E501
     if not docstring:
         return (), ()
     lines = inspect.cleandoc(docstring).splitlines()
@@ -267,10 +269,11 @@ def discover(root: Path, target: Path, config: Config) -> ScanResult:
 
     Fail with findings when a target or source file cannot be inspected or parsed.
 
+    post[]: __return__.symbols == tuple(sorted(__return__.symbols, key=lambda symbol: (symbol.path, symbol.lineno, symbol.qualname)))
     Effects:
         filesystem-read
         filesystem-write
-        cache"""
+        cache"""  # noqa: E501
     root = root.resolve()
     target = target.resolve()
     findings: list[Finding] = []

@@ -156,8 +156,10 @@ def validate(
     config: Config,
     exports: tuple[ExportContract, ...] = (),
 ) -> list[Finding]:
-    """Effects:
-    pure"""
+    """post[]: all(finding.level in ("error", "warning") and bool(finding.code) for finding in __return__)
+
+    Effects:
+    pure"""  # noqa: E501
     findings: list[Finding] = []
     for symbol in symbols:
         for clause in symbol.clauses:

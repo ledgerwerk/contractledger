@@ -54,8 +54,10 @@ crosshair_timeout = 10
 
 @dataclass(frozen=True)
 class Config:
-    """Effects:
-    pure"""
+    """inv: self.crosshair_timeout > 0 and self.baseline_mode in ("manual", "managed") and self.public_mode in ("names", "exports") and self.effects_mode in ("strict", "warn") and self.effects_vocabulary == "standard" and (self.public_mode != "exports" or bool(self.public_modules))
+
+    Effects:
+    pure"""  # noqa: E501
 
     include: tuple[str, ...]
     exclude: tuple[str, ...]
@@ -73,14 +75,18 @@ class Config:
 
 
 class ConfigError(ValueError):
-    """Effects:
+    """inv: self.code == "invalid-config" and bool(self.args) and bool(self.args[0])
+
+    Effects:
     pure"""
 
     code = "invalid-config"
 
 
 def init_config(root: Path) -> Path:
-    """Effects:
+    """post[]: __return__ == root / CONFIG_PATH and __return__.exists()
+
+    Effects:
     filesystem-read
     filesystem-write"""
     path = root / CONFIG_PATH
@@ -111,8 +117,10 @@ def _effect_settings(
 
 
 def load_config(root: Path) -> Config:
-    """Effects:
-    filesystem-read"""
+    """post[]: __return__.crosshair_timeout > 0 and __return__.public_mode in ("names", "exports") and __return__.baseline_mode in ("manual", "managed") and (__return__.public_mode != "exports" or bool(__return__.public_modules))
+
+    Effects:
+    filesystem-read"""  # noqa: E501
     path = root / CONFIG_PATH
     try:
         path.stat()

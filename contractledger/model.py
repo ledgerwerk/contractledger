@@ -9,8 +9,10 @@ from .signatures import CallableSignature
 
 @dataclass(frozen=True)
 class Clause:
-    """Effects:
-    pure"""
+    """inv: (self.kind in ("pre", "inv", "raises") or self.kind == "post" or self.kind.startswith("post[") or self.kind.startswith("post ")) and ":" in self.raw and self.raw.split(":", 1)[0].strip() == self.kind and self.expression == self.raw.split(":", 1)[1].strip()
+
+    Effects:
+    pure"""  # noqa: E501
 
     kind: str
     expression: str
@@ -25,8 +27,10 @@ class Clause:
 
 @dataclass(frozen=True)
 class SymbolContract:
-    """Effects:
-    pure"""
+    """inv: self.symbol == f"{self.path}:{self.qualname}" and self.lineno > 0 and self.end_lineno >= self.lineno and (self.kind != "class" or all(clause.kind == "inv" for clause in self.clauses))
+
+    Effects:
+    pure"""  # noqa: E501
 
     symbol: str
     path: str
@@ -49,6 +53,7 @@ class SymbolContract:
     def has_behavior_contract(self) -> bool:
         """Whether behavioral clauses are declared for this symbol.
 
+        post[]: __return__ == bool(self.clauses)
         Effects:
             pure"""
         return bool(self.clauses)
@@ -57,6 +62,7 @@ class SymbolContract:
     def has_effect_declaration(self) -> bool:
         """Whether effects metadata is declared for this symbol.
 
+        post[]: __return__ == bool(self.effects)
         Effects:
             pure"""
         return bool(self.effects)
@@ -65,6 +71,7 @@ class SymbolContract:
     def has_declaration(self) -> bool:
         """Whether any behavior or effects declaration is present.
 
+        post[]: __return__ == (self.has_behavior_contract or self.has_effect_declaration)
         Effects:
             pure"""
         return self.has_behavior_contract or self.has_effect_declaration
@@ -90,8 +97,10 @@ class SymbolContract:
         }
 
     def to_dict(self) -> dict[str, Any]:
-        """Effects:
-        pure"""
+        """post[]: __return__["has_contract"] == self.has_contract and __return__["has_declaration"] == self.has_declaration and __return__["has_behavior_contract"] == self.has_behavior_contract and __return__["has_effect_declaration"] == self.has_effect_declaration
+
+        Effects:
+        pure"""  # noqa: E501
         data = asdict(self)
         data["has_contract"] = self.has_contract
         data["has_declaration"] = self.has_declaration
@@ -102,8 +111,10 @@ class SymbolContract:
 
 @dataclass(frozen=True)
 class ExportContract:
-    """Effects:
-    pure"""
+    """inv: self.symbol == f"{self.module}:{self.name}" and bool(self.name) and bool(self.resolution_chain) and self.resolution_chain[0] == self.symbol
+
+    Effects:
+    pure"""  # noqa: E501
 
     symbol: str
     module: str
@@ -112,15 +123,19 @@ class ExportContract:
     resolution_chain: tuple[str, ...]
 
     def to_dict(self) -> dict[str, Any]:
-        """Effects:
-        pure"""
+        """post[]: __return__["symbol"] == self.symbol and __return__["definition"] == self.definition
+
+        Effects:
+        pure"""  # noqa: E501
         return asdict(self)
 
 
 @dataclass(frozen=True)
 class Finding:
-    """Effects:
-    pure"""
+    """inv: self.level in ("error", "warning") and bool(self.code) and bool(self.message) and (self.symbol is None or bool(self.symbol))
+
+    Effects:
+    pure"""  # noqa: E501
 
     level: str
     code: str
@@ -128,14 +143,18 @@ class Finding:
     message: str
 
     def to_dict(self) -> dict[str, Any]:
-        """Effects:
-        pure"""
+        """post[]: __return__["level"] == self.level and __return__["code"] == self.code and __return__["symbol"] == self.symbol and __return__["message"] == self.message
+
+        Effects:
+        pure"""  # noqa: E501
         return asdict(self)
 
 
 @dataclass(frozen=True)
 class ScanResult:
-    """Effects:
+    """inv: self.ok == (not any(f.level == "error" for f in self.findings))
+
+    Effects:
     pure"""
 
     symbols: tuple[SymbolContract, ...] = ()
@@ -152,8 +171,10 @@ class ScanResult:
 
 @dataclass
 class BaselineDiff:
-    """Effects:
-    pure"""
+    """inv: self.clean == (not any((self.added, self.changed, self.removed, self.api_added, self.api_removed, self.api_retargeted, self.signature_changed, self.behavior_changed, self.effects_changed, self.mode_changed, self.signature_protection_changed)))
+
+    Effects:
+    pure"""  # noqa: E501
 
     added: list[str] = field(default_factory=list)
     changed: list[str] = field(default_factory=list)
@@ -171,8 +192,9 @@ class BaselineDiff:
     def clean(self) -> bool:
         """Whether no contract or policy drift was detected.
 
+        post[]: __return__ == (not any((self.added, self.changed, self.removed, self.api_added, self.api_removed, self.api_retargeted, self.signature_changed, self.behavior_changed, self.effects_changed, self.mode_changed, self.signature_protection_changed)))
         Effects:
-            pure"""
+            pure"""  # noqa: E501
         return not any(
             (
                 self.added,
@@ -190,8 +212,10 @@ class BaselineDiff:
         )
 
     def to_dict(self) -> dict[str, Any]:
-        """Effects:
-        pure"""
+        """post[]: __return__["clean"] == self.clean and __return__["added"] == sorted(self.added) and __return__["changed"] == sorted(self.changed) and __return__["removed"] == sorted(self.removed) and __return__["api_added"] == sorted(self.api_added) and __return__["api_removed"] == sorted(self.api_removed) and __return__["api_retargeted"] == sorted(self.api_retargeted) and __return__["signature_changed"] == sorted(self.signature_changed) and __return__["behavior_changed"] == sorted(self.behavior_changed) and __return__["effects_changed"] == sorted(self.effects_changed)
+
+        Effects:
+        pure"""  # noqa: E501
         return {
             "clean": self.clean,
             "added": sorted(self.added),
