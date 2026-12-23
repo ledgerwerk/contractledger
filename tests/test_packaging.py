@@ -12,7 +12,63 @@ from pathlib import Path
 
 from packaging.utils import parse_wheel_filename
 
+from contractledger.cli import build_parser
+
 ROOT = Path(__file__).resolve().parents[1]
+
+
+class AgentSkillReferenceTest(unittest.TestCase):
+    def test_pydantic_reference_is_bundled_and_command_example_is_parseable(self):
+        skill_directory = ROOT / "skills" / "contractledger"
+        skill_text = (skill_directory / "SKILL.md").read_text(encoding="utf-8")
+        reference_path = skill_directory / "references" / "pydantic-verification.md"
+        reference_text = reference_path.read_text(encoding="utf-8")
+
+        package_skill_directory = ROOT / "contractledger" / "skills" / "contractledger"
+        self.assertEqual(
+            (package_skill_directory / "SKILL.md").read_text(encoding="utf-8"), skill_text
+        )
+        self.assertEqual(
+            (package_skill_directory / "references" / "pydantic-verification.md").read_text(
+                encoding="utf-8"
+            ),
+            reference_text,
+        )
+
+        self.assertIn("references/pydantic-verification.md", skill_text)
+        self.assertIn("register_target_strategy", reference_text)
+        self.assertIn("--strategy-module repro_strategies", reference_text)
+        for scenario in (
+            "CrossHair internal error during model construction",
+            "Counterexample",
+            "No valid examples",
+            "Mixed module results",
+            "strict-symbolic",
+            "Fallback passes",
+        ):
+            self.assertIn(scenario, skill_text)
+        arguments = build_parser().parse_args(
+            [
+                "verify",
+                "repro.py",
+                "--backend",
+                "auto",
+                "--policy",
+                "tested",
+                "--min-valid-examples",
+                "1",
+                "--strategy-module",
+                "repro_strategies",
+                "--total-timeout",
+                "60",
+                "--json",
+            ]
+        )
+        self.assertEqual(arguments.backend, "auto")
+        self.assertEqual(arguments.policy, "tested")
+        self.assertEqual(arguments.strategy_modules, ["repro_strategies"])
+
+
 DIST_DIR = Path(os.environ.get("CONTRACTLEDGER_DIST_DIR", ROOT / "dist"))
 
 
@@ -36,9 +92,14 @@ class WheelSmokeTest(unittest.TestCase):
                 "contractledger/cli.py",
                 "contractledger/config.py",
                 "contractledger/contracts.py",
+                "contractledger/hypothesis_backend.py",
+                "contractledger/hypothesis_worker.py",
                 "contractledger/model.py",
                 "contractledger/runners.py",
                 "contractledger/py.typed",
+                "contractledger/skills/contractledger/SKILL.md",
+                "contractledger/skills/contractledger/references/pydantic-verification.md",
+                "contractledger/verification.py",
                 "contractledger/view.py",
             }
             self.assertTrue(required.issubset(names), required - names)
@@ -54,6 +115,10 @@ class WheelSmokeTest(unittest.TestCase):
                     for requirement in requirements
                 )
             )
+            extras = set(metadata.get_all("Provides-Extra") or [])
+            self.assertTrue({"verify", "verification"}.issubset(extras))
+            self.assertTrue(any("crosshair-tool>=0.0.90" in item for item in requirements))
+            self.assertTrue(any("hypothesis>=6.100" in item for item in requirements))
             self.assertEqual(metadata["License-Expression"], "Apache-2.0")
             self.assertTrue(any(name.endswith(".dist-info/licenses/LICENSE") for name in names))
 
@@ -97,6 +162,13 @@ class WheelSmokeTest(unittest.TestCase):
             self.assertEqual(probe[0], version)
             self.assertEqual(probe[1], version)
             self.assertFalse(Path(probe[2]).is_relative_to(ROOT))
+            installed_package = Path(probe[2]).parent
+            self.assertTrue((installed_package / "skills/contractledger/SKILL.md").is_file())
+            self.assertTrue(
+                (
+                    installed_package / "skills/contractledger/references/pydantic-verification.md"
+                ).is_file()
+            )
 
             cli_version = subprocess.run(
                 [str(executable), "--version"],

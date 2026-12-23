@@ -6,9 +6,13 @@ ContractLedger is not a security product. These boundaries matter when choosing 
 
 Native discovery and `check` read Python source and parse it with the AST. They do not import inspected modules. They fail closed when source cannot be accessed, decoded, or parsed.
 
-## CrossHair can execute target behavior
+## Verification executes trusted code
 
-CrossHair executes and analyzes target Python behavior. Do not run it blindly on untrusted or effectful code. Use only trusted targets or an appropriate external sandbox. A missing counterexample is not proof.
+CrossHair and Hypothesis execute analyzed target behavior. Hypothesis also imports any registered strategy modules, and normal Pydantic construction runs validators. Do not run execution-based verification on untrusted code. Use trusted targets or an appropriate external sandbox.
+
+CrossHair and Hypothesis workers isolate verifier failures and bound execution time, but these controls are for reliability, not security. A worker can still access files, environment variables, network resources, and other capabilities available to its process. Timeouts and subprocess boundaries do not prevent side effects or contain malicious code.
+
+A counterexample is evidence to investigate. A missing counterexample, a `confirmed` CrossHair result, or passing concrete Hypothesis examples is not a general proof of correctness. Hypothesis results are `tested`, not `confirmed`.
 
 ## Baselines are repository state, not signed approval
 
@@ -16,7 +20,7 @@ The approved baseline is reviewable repository state. Its SHA-256 fingerprints d
 
 ## Effects are not enforcement
 
-Effect declarations are metadata. They are neither inferred nor enforced and must not be treated as sandboxing or security controls.
+Effect declarations are metadata. They are neither inferred nor enforced and must not be treated as sandboxing or security controls. The `pure-only` verifier selection is based on this metadata and does not establish safety.
 
 ## File access
 

@@ -58,6 +58,33 @@ Use `contractledger baseline sync --json` after intentional contract changes. Sy
 
 CrossHair executes analyzed Python code. Run it only on trusted code and prefer pure, self-contained targets. Do not run symbolic verification on untrusted or side-effectful code unless an appropriate external sandbox is in place.
 
+## Verification workflow and recovery
+
+Use structured verification when choosing a backend or reporting CI evidence:
+
+```bash
+contractledger verify PATH --backend auto --policy tested --total-timeout 60 --json
+```
+
+`verify PATH` without structured options preserves the legacy CrossHair invocation. `--timeout` remains CrossHair's per-condition timeout. Structured reports use schema version 2 and retain condition-level attempts, source locations, backend versions, durations, diagnostics, coverage, and reproduction data. `--total-timeout` is a separate whole-run budget.
+
+Select `crosshair`, `hypothesis`, `auto`, or `all` with `--backend`. `auto` tries Hypothesis after CrossHair reports an engine error, timeout, unsupported result, or inconclusive result. It does not hide a CrossHair counterexample. `all` runs every selected backend. The default structured policy is `strict-symbolic`, which requires CrossHair confirmation. `--policy tested` accepts a confirmed condition or at least `--min-valid-examples` concrete examples (100 by default); this is testing evidence, not proof. Repeat `--strategy-module MODULE` to load trusted Hypothesis strategy registrations.
+
+Inspect every condition and attempt. Counterexamples require investigation. Engine errors and timeouts are not violations. Unsupported or inconclusive results are not confirmation. A successful fallback remains `tested`, and the original CrossHair failure remains in the report. Verification executes trusted project code and is not a sandbox.
+
+| Observation                                        | Agent action                                                                                                                                                     |
+| -------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Counterexample                                     | Reproduce it and compare behavior with the intended contract. Fix a real defect or request a specification decision.                                             |
+| CrossHair internal error during model construction | Preserve the engine error, minimize the reproduction, and verify a pure core separately. Do not weaken contracts or change solver dependencies without evidence. |
+| Pydantic rejects generated candidates              | Keep normal constructors and validators. Improve the strategy, and inspect rejected-candidate counts.                                                            |
+| Timeout or inconclusive result                     | Isolate the target and review complexity and budgets. Fallback may provide tested evidence, not symbolic confirmation.                                           |
+| No valid examples                                  | Fix the strategy or investigate the input domain. Report the condition as inconclusive.                                                                          |
+| Symbolic confirmation                              | Name the exact confirmed conditions and remaining model or wrapper obligations.                                                                                  |
+| Fallback passes                                    | Report tested, not confirmed, and preserve the original engine diagnostic.                                                                                       |
+| Mixed module results                               | Report each target and condition independently. Continue unaffected targets and retain failures beside successes.                                                |
+
+For a Pydantic recovery example and strategy registration, see [`references/pydantic-verification.md`](references/pydantic-verification.md).
+
 ## Human inspection
 
 `contractledger view [PATH]` is a read-only terminal dashboard for humans. It summarizes coverage, validation findings, and repository-wide baseline drift. Do not use its rendered output for agent decisions. Continue to use `status --json`, `check --json`, and `baseline diff --json` for machine-readable evidence.

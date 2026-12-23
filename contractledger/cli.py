@@ -3,10 +3,12 @@ from __future__ import annotations
 import argparse
 import ast
 import json
+import math
 import os
 import shutil
 import sys
 from pathlib import Path
+from typing import Any
 
 from . import __version__
 from .baseline import BASELINE_PATH, BaselineError, write_snapshot
@@ -18,6 +20,7 @@ from .config import Config, ConfigError, init_config, load_config
 from .contracts import discover
 from .model import BaselineDiff, Finding, ScanResult, SymbolContract
 from .runners import run_basedpyright, run_crosshair
+from .verification import verify_symbols
 from .view import DashboardData, render_dashboard
 
 
@@ -25,6 +28,16 @@ def _positive_int(value: str) -> int:
     parsed = int(value)
     if parsed <= 0:
         raise argparse.ArgumentTypeError("must be a positive integer")
+    return parsed
+
+
+def _positive_float(value: str) -> float:
+    try:
+        parsed = float(value)
+    except ValueError as exc:
+        raise argparse.ArgumentTypeError("must be a positive number") from exc
+    if not math.isfinite(parsed) or parsed <= 0:
+        raise argparse.ArgumentTypeError("must be a positive number")
     return parsed
 
 
@@ -767,12 +780,12 @@ def cmd_baseline_diff(args: argparse.Namespace) -> int:
 
 def _verification_preflight(
     symbols: tuple[SymbolContract, ...],
-) -> tuple[list[SymbolContract], dict[str, object]]:
+) -> tuple[list[SymbolContract], dict[str, Any]]:
     eligible: list[SymbolContract] = []
-    skipped: list[dict[str, object]] = []
-    clause_less: list[dict[str, object]] = []
+    skipped: list[dict[str, Any]] = []
+    clause_less: list[dict[str, Any]] = []
     for symbol in symbols:
-        record: dict[str, object] = {
+        record: dict[str, Any] = {
             "symbol": symbol.symbol,
             "path": symbol.path,
             "lineno": symbol.lineno,
@@ -786,7 +799,7 @@ def _verification_preflight(
         else:
             record["reason"] = "effects-not-declared" if not symbol.effects else "non-pure-effects"
             skipped.append(record)
-    plan: dict[str, object] = {
+    plan: dict[str, Any] = {
         "eligible": [
             {
                 "symbol": symbol.symbol,
@@ -808,9 +821,99 @@ def _verification_preflight(
     return eligible, plan
 
 
+def _cmd_verify_report(args: argparse.Namespace) -> int:
+    root, config, result = _scan(args.path)
+    selection = getattr(args, "backend", None) or "crosshair"
+    backend_names = {
+        "crosshair": ("crosshair",),
+        "hypothesis": ("hypothesis",),
+        "auto": ("crosshair", "hypothesis"),
+        "all": ("crosshair", "hypothesis"),
+    }[selection]
+    policy = getattr(args, "policy", None) or "strict-symbolic"
+    if not result.ok:
+        report = {
+            "schema_version": 2,
+            "ok": False,
+            "status": "invalid_source_or_contract",
+            "target": args.path,
+            "backends": list(backend_names),
+            "policy": policy,
+            "findings": [finding.to_dict() for finding in result.findings],
+            "conditions": [],
+            "targets": [],
+            "coverage_gaps": [],
+        }
+        if getattr(args, "json", False):
+            _json(report)
+        else:
+            for finding in result.findings:
+                print(f"{finding.level.upper()} {finding.code}: {finding.message}", file=sys.stderr)
+        return 2
+
+    pure_eligible, preflight = _verification_preflight(result.symbols)
+    pure_only = getattr(args, "pure_only", False)
+    selected_symbols = (
+        pure_eligible
+        if pure_only
+        else [symbol for symbol in result.symbols if symbol.has_behavior_contract]
+    )
+    skipped = list(preflight["skipped"])
+    skipped.extend(preflight["clause_less"])
+    timeout = args.timeout if args.timeout is not None else config.crosshair_timeout
+    min_valid_examples = getattr(args, "min_valid_examples", 100)
+    total_timeout = getattr(args, "total_timeout", None)
+    if total_timeout is None:
+        condition_count = sum(len(symbol.clauses) for symbol in selected_symbols)
+        total_timeout = max(float(timeout) * max(condition_count, 1) + 5.0, 5.0)
+    report, status = verify_symbols(
+        root,
+        selected_symbols,
+        target_label=args.path,
+        backend_names=backend_names,
+        selection=selection,
+        timeout=timeout,
+        total_timeout=total_timeout,
+        policy=policy,
+        min_valid_examples=min_valid_examples,
+        strategy_modules=tuple(getattr(args, "strategy_modules", [])),
+        skipped=skipped,
+    )
+    report["findings"] = []
+    report["pure_only"] = pure_only
+    if getattr(args, "json", False):
+        _json(report)
+    else:
+        print(f"Verification {report['status']}: {report['summary']['conditions']} conditions")
+        for condition in report["conditions"]:
+            print(
+                f"{condition['target']} {condition['id']} "
+                f"{condition['source']['path']}:{condition['source']['line']}: "
+                f"{condition['status']}"
+            )
+        for target in report["targets"]:
+            for attempt in target["attempts"]:
+                diagnostics = "\\n".join(
+                    part for part in (attempt.get("stdout", ""), attempt.get("stderr", "")) if part
+                )
+                if diagnostics:
+                    print(diagnostics, file=sys.stderr)
+    return status
+
+
 def cmd_verify(args: argparse.Namespace) -> int:
     plan_requested = getattr(args, "plan", False)
     pure_only = getattr(args, "pure_only", False)
+    structured = bool(
+        getattr(args, "json", False)
+        or getattr(args, "backend", None)
+        or getattr(args, "policy", None)
+        or getattr(args, "total_timeout", None)
+        or getattr(args, "strategy_modules", [])
+        or getattr(args, "min_valid_examples", 100) != 100
+    )
+    if not plan_requested and structured:
+        return _cmd_verify_report(args)
     if not plan_requested and not pure_only:
         config = load_config(_root())
         return run_crosshair(
@@ -862,6 +965,7 @@ def cmd_capabilities(args: argparse.Namespace) -> int:
         "managed_baseline": True,
         "baseline_scope": "repository",
         "crosshair": "external_optional",
+        "hypothesis": "external_optional",
         "basedpyright": "external_optional",
         "json": True,
         "terminal_dashboard": True,
@@ -919,12 +1023,48 @@ def build_parser() -> argparse.ArgumentParser:
     p.set_defaults(func=cmd_inspect)
     p = sub.add_parser("verify")
     p.add_argument("path", nargs="?", default=".")
-    p.add_argument("--timeout", type=_positive_int)
+    p.add_argument(
+        "--timeout",
+        type=_positive_int,
+        help="CrossHair's per-condition timeout in seconds",
+    )
     p.add_argument(
         "--pure-only", action="store_true", help="verify explicitly pure declarations only"
     )
     p.add_argument("--plan", action="store_true", help="show a non-executing verifier preflight")
-    p.add_argument("--json", action="store_true")
+    p.add_argument(
+        "--json",
+        action="store_true",
+        help="emit JSON, including structured verification unless --plan is selected",
+    )
+    p.add_argument(
+        "--backend",
+        choices=("crosshair", "hypothesis", "auto", "all"),
+        help="verification backend (default: crosshair)",
+    )
+    p.add_argument(
+        "--policy",
+        choices=("strict-symbolic", "tested"),
+        help="assurance policy for structured verification (default: strict-symbolic)",
+    )
+    p.add_argument(
+        "--total-timeout",
+        type=_positive_float,
+        help="whole-run wall-clock timeout in seconds",
+    )
+    p.add_argument(
+        "--min-valid-examples",
+        type=_positive_int,
+        default=100,
+        help="minimum valid Hypothesis examples per required condition (default: 100)",
+    )
+    p.add_argument(
+        "--strategy-module",
+        dest="strategy_modules",
+        action="append",
+        default=[],
+        help="import a custom Hypothesis strategy module (repeatable)",
+    )
     p.set_defaults(func=cmd_verify)
     p = sub.add_parser("typecheck")
     p.add_argument("path", nargs="?", default=".")

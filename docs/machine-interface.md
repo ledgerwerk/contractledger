@@ -1,14 +1,15 @@
 # Machine interface
 
-This page documents ContractLedger's JSON interface for coding agents and CI. Native command envelopes use `schema_version: 1` and are emitted with sorted keys and indentation. The envelope version is distinct from the contract baseline schema. Fields may be added within the envelope version; command-specific output modes are described below.
+This page documents ContractLedger's JSON interface for coding agents and CI. Native command envelopes generally use `schema_version: 1` and are emitted with sorted keys and indentation. Structured `verify` reports use `schema_version: 2`; `verify --plan --json` remains schema 1. The envelope version is distinct from the contract baseline schema.
 
 ## Exit codes
 
-- `0`: success or clean result;
-- `1`: source, contract, or baseline verification failure;
-- `2`: invocation, configuration, environment, or optional-tool problem.
+- `0`: native result is clean or the structured verification policy is satisfied;
+- `1`: native findings or a structured verification counterexample;
+- `2`: invocation, configuration, environment, structured invalid source/contract, or legacy optional-tool startup problem;
+- `3`: structured verification did not establish the requested assurance, including timeouts, unsupported conditions, engine errors, and insufficient valid examples.
 
-`verify` and `typecheck` normally delegate output and exit status to external tools. `verify --plan --json` is a native preflight response and does not invoke CrossHair.
+Legacy `verify PATH` and `typecheck PATH` delegate the selected external tool's output and exit status. The structured `verify` report uses the documented 0–3 statuses above.
 
 ## Scan output
 
@@ -86,15 +87,66 @@ An unknown symbol has `ok: false`, a structured `unknown-symbol` finding, and ex
 
 `status --json` reports coverage, validation findings, public surface mode, and repository-wide baseline state. It includes a `quality_audit` object with non-blocking counts such as classes without invariants, effects-only declarations, public API functions without behavior, and postconditions without `__return__`. Audit counts do not affect `ok` or the command exit status.
 
-## Verification preflight
+## Verification preflight and condition evidence
 
-`verify PATH --plan --json` reports `eligible`, `skipped`, and `clause_less` records and counts. Eligible symbols have behavior clauses and exactly the declared effect `pure`. Skipped behavior declarations either have non-pure effects or no effects declaration. Clause-less declarations are listed separately. The plan reads source through AST discovery, does not import inspected modules, and does not invoke CrossHair.
+`verify PATH --plan --json` reports `eligible`, `skipped`, and `clause_less` records and counts. Eligible symbols have behavior clauses and exactly the declared effect `pure`. Skipped behavior declarations either have non-pure effects or no effects declaration. The plan reads source through AST discovery, does not import inspected modules, and does not invoke CrossHair. This preflight retains `schema_version: 1`.
 
-`verify PATH --pure-only` sends only eligible declarations to CrossHair using source file and line targets. This is metadata-based selection, not proof of purity or safety. Default `verify PATH` remains a path-wide external invocation.
+`verify PATH --pure-only` sends only declarations with behavior clauses and exactly the `pure` effect declaration to CrossHair, using their file and line locations. Declarations with no effect metadata or any non-pure effect are skipped. This metadata-based selection is not proof of purity or safety.
+
+Structured condition-level verification is selected by `--json`, `--backend`, `--policy`, `--total-timeout`, a non-default `--min-valid-examples`, or `--strategy-module`. It emits `schema_version: 2` with target and condition inventories, source locations, backend attempts, diagnostics, counts, and coverage gaps. Preconditions are listed as skipped assumptions, not as proved postconditions.
+
+The `--backend` values are `crosshair`, `hypothesis`, `auto`, and `all`. `auto` falls back from CrossHair to Hypothesis for unsupported, inconclusive, timed-out, or engine-error conditions, but does not hide a counterexample. `all` retains independent results from both backends.
+
+`strict-symbolic` is the default policy for structured output and requires a CrossHair `confirmed` attempt for every required condition. `tested` accepts each required condition when it is symbolically confirmed or has at least `--min-valid-examples` valid Hypothesis examples. The default threshold is 100; concrete testing is not proof.
+
+`--timeout` remains the CrossHair per-condition timeout. `--total-timeout` is the whole structured-run budget. Repeat `--strategy-module` to import registered Hypothesis strategies into workers. Verification workers execute trusted code and are not security sandboxes; see [Security](security.md).
+
+## Structured verification report
+
+Structured `verify --json` output includes a `schema_version: 2` report with `target`, `backend_selection`, `backends`, `policy`, `budgets`, `summary`, `conditions`, `targets`, `skipped`, and `coverage_gaps`. Each condition has a stable condition ID, kind, source location, required flag, aggregate status, and separate backend attempts. Attempts retain backend status, diagnostic code, timing and backend-specific evidence such as valid examples or counterexamples.
+
+```json
+{
+  "schema_version": 2,
+  "ok": false,
+  "status": "assurance_not_established",
+  "backend_selection": "auto",
+  "backends": ["crosshair", "hypothesis"],
+  "policy": "strict-symbolic",
+  "conditions": [
+    {
+      "id": "post:0",
+      "kind": "post",
+      "source": { "path": "example.py", "line": 8 },
+      "required": true,
+      "status": "tested",
+      "attempts": [
+        {
+          "backend": "crosshair",
+          "status": "engine_error",
+          "diagnostic_code": "crosshair_internal"
+        },
+        { "backend": "hypothesis", "status": "tested", "valid_examples": 100 }
+      ]
+    }
+  ],
+  "coverage_gaps": [
+    {
+      "target": "example.check",
+      "condition": "post:0",
+      "backend": "crosshair",
+      "status": "engine_error",
+      "diagnostic_code": "crosshair_internal"
+    }
+  ]
+}
+```
+
+The example illustrates an unsuccessful strict-symbolic policy even though Hypothesis tested the condition. `confirmed` is symbolic evidence within CrossHair's scope. `tested` is concrete evidence and is never proof. `counterexample` is a violation for a valid input. `inconclusive`, `unsupported`, `timeout`, and `engine_error` do not establish correctness. Preconditions appear as skipped assumptions rather than required postconditions. A structured run exits 3 when required assurance is not established.
 
 ## Baselines
 
-The JSON envelope remains schema 1. The file `.ledger/contractledger/baseline.json` has its own schema version. Schema 2 separates public identity, resolved definition, optional signature, behavior, and effects. Schema-1 baselines remain readable but provide no signature or export-identity guarantee. See [Approved baselines](baselines.md) for migration and trust semantics.
+Native command and verifier-preflight envelopes use schema 1. Structured `verify` reports use schema 2. The file `.ledger/contractledger/baseline.json` has its own schema version. Baseline schema 2 separates public identity, resolved definition, optional signature, behavior, and effects. Schema-1 baselines remain readable but provide no signature or export-identity guarantee. See [Approved baselines](baselines.md) for baseline migration and trust semantics.
 
 ## Fields to rely on
 

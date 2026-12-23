@@ -1,7 +1,7 @@
 ---
 title: "Architecture Documentation"
-version: 11
-generator: "archledger 0.4.1.dev1+g67b8cac44.d19800101"
+version: 14
+generator: "archledger 0.4.1.dev3+gebfeff07e"
 arc42_template_version: "9.0-EN"
 ---
 
@@ -11,29 +11,29 @@ Generated from archledger records. Do not edit this generated file directly.
 
 # Introduction and Goals
 
-ContractLedger provides a verification and contract-baseline policy surface for Python docstring contracts for developers, coding agents and CI. It discovers contracts without importing target modules, validates declarations, and detects changes against a repository-wide snapshot. Manual mode is the default and retains explicit approval; repositories may opt into managed synchronization for generated contract state. Optional tools provide symbolic and type analysis. See `README.md`.
+ContractLedger provides a verification and contract-baseline policy surface for Python docstring contracts for developers, coding agents and CI. It discovers contracts without importing target modules, validates declarations, and detects changes against a repository-wide snapshot. Manual mode is the default and retains explicit approval; repositories may opt into managed synchronization for generated contract state. Optional tools provide symbolic verification with CrossHair, concrete property testing with Hypothesis, and type analysis with BasedPyright. See `README.md`.
 
 ## Requirements Overview
 
-| Title                                                            | Priority | Source                                                       | Stakeholders                             | Quality goals              |
-| ---------------------------------------------------------------- | -------- | ------------------------------------------------------------ | ---------------------------------------- | -------------------------- |
-| Discover declarations without importing targets                  | must     | ContractLedger source behavior and release-readiness handoff | content-0013, content-0014, content-0015 | quality-0017, quality-0020 |
-| Validate declaration syntax and configured public contracts      | must     | ContractLedger source behavior and release-readiness handoff | content-0013, content-0016               | quality-0017               |
-| Protect repository-wide baseline integrity under explicit policy | must     | ContractLedger source behavior and release-readiness handoff | content-0013, content-0014, content-0016 | quality-0019               |
-| Provide deterministic JSON and exit behavior for automation      | must     | ContractLedger source behavior and release-readiness handoff | content-0014, content-0015               | quality-0018               |
-| Provide a human dashboard with minimal runtime dependencies      | should   | ContractLedger source behavior and release-readiness handoff | content-0013, content-0016               | quality-0020, quality-0022 |
-| Delegate optional symbolic and type analysis to external tools   | should   | ContractLedger source behavior and release-readiness handoff | content-0013, content-0014, content-0015 | quality-0020               |
+| Title                                                              | Priority | Source                                                       | Stakeholders                             | Quality goals              |
+| ------------------------------------------------------------------ | -------- | ------------------------------------------------------------ | ---------------------------------------- | -------------------------- |
+| Discover declarations without importing targets                    | must     | ContractLedger source behavior and release-readiness handoff | content-0013, content-0014, content-0015 | quality-0017, quality-0020 |
+| Validate declaration syntax and configured public contracts        | must     | ContractLedger source behavior and release-readiness handoff | content-0013, content-0016               | quality-0017               |
+| Protect repository-wide baseline integrity under explicit policy   | must     | ContractLedger source behavior and release-readiness handoff | content-0013, content-0014, content-0016 | quality-0019               |
+| Provide deterministic JSON and exit behavior for automation        | must     | ContractLedger source behavior and release-readiness handoff | content-0014, content-0015               | quality-0018               |
+| Provide a human dashboard with minimal runtime dependencies        | should   | ContractLedger source behavior and release-readiness handoff | content-0013, content-0016               | quality-0020, quality-0022 |
+| Offer opt-in verification and type analysis through optional tools | should   | ContractLedger source behavior and release-readiness handoff | content-0013, content-0014, content-0015 | quality-0020               |
 
 ## Quality Goals
 
-| Title                                | Priority | Scenario                                                                                                                                                                             |
-| ------------------------------------ | -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| Fail-closed source inspection        | 1        | Given an outside-root, unreadable, invalid UTF-8, or syntactically invalid target, scan/check returns an error finding and a nonzero status.                                         |
-| Deterministic machine output         | 1        | Repeated identical JSON commands emit schema_version 1 with sorted keys and the same success or failure exit class.                                                                  |
-| Explicit baseline policy semantics   | 1        | Added, changed, or removed declarations make diff non-clean; acceptance and managed sync refuse to write when source or contract validation fails.                                   |
-| Minimal runtime dependency footprint | 1        | Python 3.10 installs conditional tomli support for TOML parsing; Python 3.11 and newer use tomllib. CrossHair and BasedPyright are installed only through the optional verify extra. |
-| Typed package surface                | 1        | The built wheel contains contractledger/py.typed and basedpyright contractledger passes in the release-quality job.                                                                  |
-| Repository-scale simplicity          | 2        | A path-scoped check validates its target and still compares the complete repository contract set with the approved baseline.                                                         |
+| Title                                | Priority | Scenario                                                                                                                                                                                                                                              |
+| ------------------------------------ | -------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Fail-closed source inspection        | 1        | Given an outside-root, unreadable, invalid UTF-8, or syntactically invalid target, scan/check returns an error finding and a nonzero status.                                                                                                          |
+| Deterministic machine output         | 1        | Repeated identical JSON commands emit schema_version 1 with sorted keys and the same success or failure exit class.                                                                                                                                   |
+| Explicit baseline policy semantics   | 1        | Added, changed, or removed declarations make diff non-clean; acceptance and managed sync refuse to write when source or contract validation fails.                                                                                                    |
+| Minimal runtime dependency footprint | 1        | Python 3.10 installs conditional tomli support for TOML parsing; Python 3.11 and newer use tomllib. CrossHair and BasedPyright are installed only through the optional verify extra; Hypothesis is installed through the optional verification extra. |
+| Typed package surface                | 1        | The built wheel contains contractledger/py.typed and basedpyright contractledger passes in the release-quality job.                                                                                                                                   |
+| Repository-scale simplicity          | 2        | A path-scoped check validates its target and still compares the complete repository contract set with the approved baseline.                                                                                                                          |
 
 ## Stakeholders
 
@@ -46,7 +46,7 @@ ContractLedger provides a verification and contract-baseline policy surface for 
 
 # Architecture Constraints
 
-The package supports Python 3.10 or newer. Python 3.10 uses the conditional `tomli` runtime dependency to parse configuration; Python 3.11 and newer use the standard-library `tomllib`. CrossHair and BasedPyright are optional verification dependencies. Packaging uses setuptools and setuptools-scm. See `pyproject.toml`.
+The package supports Python 3.10 or newer. Python 3.10 uses the conditional `tomli` runtime dependency to parse configuration; Python 3.11 and newer use the standard-library `tomllib`. CrossHair and BasedPyright are optional in the `verify` extra; Hypothesis is optional in the `verification` extra. Packaging uses setuptools and setuptools-scm. See `pyproject.toml`.
 
 - **Python support starts at 3.10**
   - Impact: Earlier interpreter versions are unsupported and must not be represented as passing CI lanes.
@@ -66,16 +66,16 @@ The package supports Python 3.10 or newer. Python 3.10 uses the conditional `tom
 - **Distribute the package as a standard wheel and source distribution**
   - Impact: Release automation and installed-package behavior must be verified against built artifacts, not only the source checkout.
   - Notes: ContractLedger is distributed through standard Python wheel and source distribution artifacts, with setuptools and setuptools-scm providing build metadata.
-- **CrossHair and BasedPyright remain external optional processes**
-  - Impact: Their output, execution behavior, and environment requirements remain outside native discovery and require an explicit trust decision.
-  - Notes: CrossHair and BasedPyright are invoked as external optional tools and are not part of the native mandatory runtime.
+- **Verification and type-checking tools remain external and optional**
+  - Impact: Their output, execution behavior, and environment requirements remain outside native discovery and require an explicit trust decision. Worker processes do not sandbox target or strategy code.
+  - Notes: CrossHair and Hypothesis verification, and BasedPyright type checking, remain optional tools invoked through explicit commands and external worker processes rather than the native mandatory runtime.
 - **ContractLedger baseline configuration and snapshot live under the ledger directory**
   - Impact: The approved contract set and its configuration are reviewable repository state and must remain aligned with implementation and CI.
   - Notes: The repository keeps ContractLedger configuration and its repository-wide contract snapshot under `.ledger/contractledger/`. Manual mode treats the snapshot as an explicitly approved baseline. Managed mode treats it as generated state that can be synchronized only after source and contract validation succeeds. Both configuration and snapshot remain reviewable repository data aligned with implementation and CI.
 
 # Context and Scope
 
-Users invoke the CLI from a repository root. ContractLedger reads Python source and repository configuration, optionally reads or writes a local contract snapshot according to the configured manual or managed baseline policy, and emits human-readable or structured JSON output. It delegates optional checks to external CrossHair and BasedPyright processes. See `contractledger/cli.py` and `contractledger/runners.py`.
+Users invoke the CLI from a repository root. ContractLedger reads Python source and repository configuration, optionally reads or writes a local contract snapshot according to the configured manual or managed baseline policy, and emits human-readable or structured JSON output. It preserves legacy direct CrossHair invocation and can run structured condition-level verification with CrossHair and Hypothesis workers. It delegates type checking to BasedPyright. See `contractledger/cli.py`, `contractledger/verification.py`, and `contractledger/runners.py`.
 
 ## Business Context
 
@@ -125,11 +125,11 @@ This keeps native discovery predictable and avoids target import side effects, b
 
 ## Strategy
 
-Keep AST discovery, declaration validation, and baseline comparison in the native path. Run CrossHair and BasedPyright only through explicit optional commands.
+Keep AST discovery, declaration validation, and baseline comparison in the native path. Preserve the legacy direct CrossHair behavior. Run CrossHair symbolic analysis and Hypothesis concrete property testing through explicit optional verification commands, and BasedPyright through the explicit type-check command. Structured verification reports each backend attempt per condition and never treats concrete examples as symbolic confirmation.
 
 ## Trade-offs
 
-The split preserves a small non-executing core but leaves deeper analysis dependent on separate tools and their trust boundaries.
+The split preserves a small non-executing core but leaves deeper analysis dependent on separate optional tools and their trust boundaries. Worker isolation limits failure propagation but is not a security sandbox.
 
 ## Use explicit baseline policy with managed synchronization
 
@@ -199,7 +199,9 @@ The native runtime remains small, with conditional `tomli` support for Python 3.
 - `contractledger/config.py` loads repository configuration.
 - `contractledger/baseline.py` stores and compares approved contracts.
 - `contractledger/scan_cache.py` maintains disposable per-file scan results.
-- `contractledger/runners.py` invokes optional verification tools.
+- `contractledger/runners.py` launches optional CrossHair workers.
+- `contractledger/verification.py` aggregates condition-level backend evidence.
+- `contractledger/hypothesis_backend.py` and `contractledger/hypothesis_worker.py` implement concrete testing.
 - `contractledger/view.py` renders the terminal dashboard.
 
 ## Whitebox Repository workspace and local execution context
@@ -272,15 +274,17 @@ A normal check reports drift without updating the baseline. Implementation-body 
 
 ## Motivation
 
-Offer deeper symbolic and type analysis without expanding the native runtime or importing verifier libraries into ContractLedger.
+Offer deeper symbolic, concrete, and type analysis without expanding the native runtime or importing verifier libraries into ContractLedger's CLI process.
 
 ## Contained building blocks
 
-`contractledger.runners` locates and invokes CrossHair and BasedPyright as external processes only when the corresponding command is selected. Packaging declares them in an optional verification extra.
+`contractledger.verification` inventories conditions, selects backends, applies assurance policy, and aggregates condition-level evidence. `contractledger.runners` launches CrossHair target workers, while `contractledger.hypothesis_backend` launches `contractledger.hypothesis_worker`. BasedPyright, CrossHair, and Hypothesis remain optional dependencies. Their behavior is selected explicitly through `verify` or `typecheck` commands.
 
 ## Important interfaces
 
-The runner delegates subprocess output and exit status. Symbolic execution can execute analyzed target code, so the caller must trust the target or provide an appropriate external sandbox.
+The legacy `verify PATH` invocation preserves direct CrossHair delegation. Structured verification emits schema-versioned target and condition records, including independent backend attempts, source locations, diagnostics, example counts, time budgets, and coverage gaps. CrossHair's `--timeout` remains per condition; `--total-timeout` bounds the complete structured run. `strict-symbolic` requires CrossHair confirmation, while `tested` accepts sufficient concrete Hypothesis examples without calling them proof.
+
+Execution workers isolate verifier failures and support bounded runs. They execute target and strategy code and are not security sandboxes.
 
 ### Level 1
 
@@ -294,7 +298,7 @@ The runner delegates subprocess output and exit status. Symbolic execution can e
 
 ## Purpose and responsibility
 
-ContractLedger is a local Python command-line application for discovering and validating declared contracts in a repository. It reads repository configuration, inspects Python source without importing target modules, resolves public exports, records callable signatures, separates behavior clauses from effects metadata, compares the full repository contract set with the configured baseline, and reports human-readable or versioned JSON results. Manual mode requires explicit acceptance; managed mode is opt-in and provides validated synchronization of generated state. Optional symbolic and type analysis runs through separate external tools.
+ContractLedger is a local Python command-line application for discovering and validating declared contracts in a repository. It reads repository configuration, inspects Python source without importing target modules, resolves public exports, records callable signatures, separates behavior clauses from effects metadata, compares the full repository contract set with the configured baseline, and reports human-readable or versioned JSON results. Manual mode requires explicit acceptance; managed mode is opt-in and provides validated synchronization of generated state. Optional CrossHair symbolic analysis, Hypothesis concrete property testing, and BasedPyright type checking run through separate external tools. Structured contract verification aggregates backend evidence per condition.
 
 ## Boundary
 
@@ -306,15 +310,15 @@ ContractLedger validates declarations and reports baseline drift. It does not at
 
 **Providers:** ContractLedger CLI
 **Consumers:** Python developers, Coding agents, CI jobs
-**Protocol:** Console arguments, stdout/stderr, schema-versioned JSON where requested, and process exit status 0, 1, or 2.
+**Protocol:** Console arguments, stdout/stderr, schema-versioned JSON (native v1 and structured verification v2), and process exit status 0, 1, 2, or 3 for structured assurance results.
 
 ## Syntax and semantics
 
-Users invoke the `contractledger` console script or `python -m contractledger` from the intended repository root. Commands accept their documented arguments and optional source path. Structured commands can emit schema-versioned JSON on stdout; the separate `view` command renders a human dashboard.
+Users invoke the `contractledger` console script or `python -m contractledger` from the intended repository root. Native structured commands emit schema-versioned JSON on stdout; the separate `view` command renders a human dashboard. The legacy `verify PATH` invocation preserves direct CrossHair delegation. Structured verification reports condition-level backend attempts under schema version 2 and supports explicit backend and assurance-policy selection.
 
 ## Failure cases
 
-The process exit status distinguishes success, findings, and invalid or unavailable command input. Configuration and source inspection failures are reported rather than silently treated as valid results. JSON output is a machine interface; dashboard formatting is not.
+The process exit status distinguishes success, findings, invalid or unavailable command input, and structured assurance that was not established. Verification JSON preserves source locations, counterexamples, engine diagnostics, timeouts, unsupported conditions, and coverage gaps rather than treating missing evidence as confirmation. Dashboard formatting is not a machine interface.
 
 # Runtime View
 
@@ -330,7 +334,17 @@ A repository uses `manual` baseline mode by default. In that mode, a maintainer 
 
 ## Run an explicitly selected external verifier
 
-A user explicitly selects `contractledger verify` or `contractledger typecheck`. ContractLedger locates the corresponding optional executable and launches it as an external process with the requested target. For CrossHair, the selected timeout is passed to the subprocess. The runner delegates external stdout, stderr, and exit status; it does not turn optional verification into native source discovery.
+## Trigger
+
+A user or coding agent explicitly invokes `verify` or `typecheck` for a selected repository path.
+
+## Flow
+
+The CLI keeps a plain `verify PATH` call on the legacy direct CrossHair path. When structured options are selected, ContractLedger inventories behavior conditions, applies the requested backend selection and assurance policy, launches isolated target workers, and aggregates each backend attempt per condition. CrossHair symbolic evidence and Hypothesis concrete examples remain distinct. `typecheck PATH` delegates to BasedPyright.
+
+## Failure cases
+
+Missing optional backends, invalid target or contract source, backend crashes, timeouts, unsupported semantics, and insufficient concrete examples are reported without being inferred as a counterexample. A contract counterexample is preserved and cannot be masked by a later backend attempt. Worker processes are not security sandboxes.
 
 # Deployment View
 
@@ -358,7 +372,7 @@ ContractLedger tracks public exports, canonical callable signatures, behavior cl
 
 ```text
 Developer / coding agent ----.                    .----> JSON and exit status
-                              \                  /
+                              \\                  /
 CI ---------------------------> ContractLedger CLI ----> Human dashboard
                                       |  |  |
                                       |  |  `----> Repository configuration
@@ -366,11 +380,12 @@ CI ---------------------------> ContractLedger CLI ----> Human dashboard
                                       `----------> Repository Python source
                                       |
                                       `-- optional external processes
-                                          CrossHair (may execute target code)
+                                          CrossHair (executes target code)
+                                          Hypothesis worker (executes target and strategy code)
                                           BasedPyright
 ```
 
-**Caption:** ContractLedger actors, repository baseline policy, source, and optional external verifiers
+**Caption:** ContractLedger actors, repository state, optional verification backends, and execution trust boundaries
 
 ## Native scan, check, and baseline flow
 
@@ -410,11 +425,11 @@ Source discovery, public API and signature tracking, declaration validation, man
 
 # Architecture Decisions
 
-The implementation decisions below are recorded as ADRs and linked to the source behaviors and constraints they address. The main choices are non-importing AST discovery, explicit repository-wide baseline approval, and external opt-in symbolic/type verification. These choices do not establish implementation correctness. See the accepted ADR records and `README.md`.
+The implementation decisions below are recorded as ADRs and linked to the source behaviors and constraints they address. The main choices are non-importing AST discovery, explicit repository-wide baseline approval, and external opt-in symbolic verification with CrossHair, concrete property testing with Hypothesis, and type checking with BasedPyright. These choices do not establish implementation correctness. See the accepted ADR records and `README.md`.
 
 ## Use AST parsing without importing inspected modules
 
-**Document version:** 11
+**Document version:** 14
 
 ## Context
 
@@ -435,7 +450,7 @@ Discovery is predictable and avoids target import side effects, but reports synt
 
 ## Preserve manual approval with opt-in managed synchronization
 
-**Document version:** 11
+**Document version:** 14
 
 ## Context
 
@@ -455,30 +470,31 @@ Existing repositories retain manual approval semantics. Managed synchronization 
 - Synchronize during check: rejected because verification must remain read-only and CI must detect drift.
 - Treat managed synchronization as approval: rejected because it is deterministic bookkeeping under an explicit repository policy, not a human decision.
 
-## Keep symbolic and type verification external and optional
+## Keep optional verification backends isolated and explicit
 
-**Document version:** 11
+**Document version:** 14
 
 ## Context
 
-Symbolic execution and strict type checking add useful analysis but require external packages and have execution behavior distinct from native AST discovery. CrossHair can execute analyzed target code. Configuration parsing also has a Python-version compatibility boundary: Python 3.10 uses conditional `tomli`, while Python 3.11 and newer use `tomllib`.
+Symbolic execution, concrete property testing, and strict type checking add useful analysis but require optional external packages and have execution behavior distinct from native AST discovery. CrossHair and Hypothesis can execute analyzed target code. Hypothesis strategy modules and normal Pydantic validators also run during concrete candidate construction. Python 3.10 uses conditional `tomli`, while Python 3.11 and newer use `tomllib`.
 
 ## Decision
 
-Keep CrossHair and BasedPyright in an optional verification extra and invoke them only through explicit commands as external processes. Keep the compatibility parser dependency limited to Python versions that lack `tomllib`.
+Keep CrossHair, Hypothesis, and BasedPyright optional and invoke them only through explicit commands. Preserve legacy direct CrossHair behavior when callers do not request structured verification. Run structured verification through target-isolated workers and aggregate evidence per condition without allowing a failed attempt to erase other evidence. Keep `strict-symbolic` as the structured default and make acceptance of concrete `tested` evidence explicit. Keep CrossHair's existing `--timeout` meaning as a per-condition timeout and expose a separate total-run budget.
 
 ## Consequences
 
-The runtime dependency footprint remains small. Users install only the verifier they select and must trust target code or use an appropriate sandbox for symbolic execution.
+The native dependency footprint remains small. Users install only the tools they select. Structured reports distinguish symbolic confirmation, concrete testing, counterexamples, unsupported cases, timeouts, and engine errors. Worker isolation improves fault containment but does not sandbox target or strategy code; users must trust it or use an appropriate external sandbox.
 
 ## Alternatives considered
 
-- Make both verifiers mandatory dependencies: rejected because it expands runtime installation and dependency surface.
-- Run verifiers implicitly during scan or check: rejected because execution and trust boundaries must remain explicit.
+- Make all verification and type-checking tools mandatory dependencies: rejected because it expands runtime installation and dependency surface.
+- Change the default legacy invocation to Hypothesis or implicit fallback: rejected because it would silently alter existing CI assurance and output behavior.
+- Treat Hypothesis examples as symbolic confirmation: rejected because concrete testing is evidence, not proof.
 
 ## Separate machine-readable output from the human dashboard
 
-**Document version:** 11
+**Document version:** 14
 
 ## Context
 
@@ -499,7 +515,7 @@ The human view can evolve without becoming a compatibility surface for automatio
 
 # Quality Requirements
 
-The project emphasizes machine-readable findings, typed interfaces and repeatable verification. Repository checks include pytest, Ruff, strict BasedPyright, self-scan and baseline comparison, and release artifact validation. See `README.md` and `pyproject.toml`.
+The project emphasizes machine-readable findings, typed interfaces, and repeatable symbolic and concrete contract verification. Repository checks include pytest, Ruff, strict BasedPyright, self-scan and baseline comparison, and release artifact validation. See `README.md` and `pyproject.toml`.
 
 ## Quality Requirements Overview
 
@@ -519,14 +535,14 @@ The project emphasizes machine-readable findings, typed interfaces and repeatabl
 
 # Risks and Technical Debt
 
-Contract syntax validation and baseline stability do not establish implementation correctness. Effects declarations are metadata; conservative AST checks are limited and do not provide complete effect inference or safety guarantees. CrossHair may execute analyzed code and requires trusted targets or an external sandbox; absence of a counterexample is not proof. See `README.md`.
+Contract syntax validation and baseline stability do not establish implementation correctness. Effects declarations are metadata; conservative AST checks are limited and do not provide complete effect inference or safety guarantees. CrossHair and Hypothesis execute analyzed code, and Hypothesis may import strategy modules and run Pydantic validators. Use trusted targets or an appropriate external sandbox; worker isolation is not security containment. A missing counterexample or passing concrete examples is not proof. See `README.md`.
 
 ## Risk Overview
 
-| Title                                                            | Severity | Probability | Mitigation                                                                                                                                                                  | Notes                                                                                                                                                                                                                                                                                                                                                                                     |
-| ---------------------------------------------------------------- | -------- | ----------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Contract declarations may be mistaken for implementation proof   | high     | medium      | State the limits of declaration and baseline checks in the README, contracts guide, verification guide, and security guide; keep symbolic verification explicitly separate. | ContractLedger validates declarations and compares them with an approved baseline, but neither establishes that implementation behavior satisfies those declarations. Effect metadata remains descriptive. Conservative AST checks cover only directly evidenced facts and are not complete effect inference or a safety guarantee. Optional symbolic analysis is also not general proof. |
-| Optional symbolic verification can execute untrusted target code | high     | medium      | Run symbolic verification only on trusted targets or inside an appropriate external sandbox; retain explicit opt-in invocation and security documentation.                  | CrossHair may execute target code during symbolic analysis, so untrusted modules can cause side effects. Invoke it only for trusted targets or inside an appropriate external sandbox.                                                                                                                                                                                                    |
+| Title                                                          | Severity | Probability | Mitigation                                                                                                                                                                           | Notes                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
+| -------------------------------------------------------------- | -------- | ----------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Contract declarations may be mistaken for implementation proof | high     | medium      | State the limits of declaration and baseline checks in the README, contracts guide, verification guide, and security guide; keep symbolic verification explicitly separate.          | ContractLedger validates declarations and compares them with an approved baseline, but neither establishes that implementation behavior satisfies those declarations. Effect metadata remains descriptive. Conservative AST checks cover only directly evidenced facts and are not complete effect inference or a safety guarantee. Optional symbolic analysis is also not general proof.                                                                                                                                                                       |
+| Execution-based verification can run untrusted target code     | high     | medium      | Run execution-based verification only on trusted targets or inside an appropriate external sandbox. Worker processes and timeouts provide fault isolation, not security containment. | CrossHair and Hypothesis execute analyzed target code. Hypothesis may also import registered strategy modules, and candidate construction may execute Pydantic validators. Untrusted targets can therefore cause side effects. Worker subprocesses and timeouts provide fault isolation and bounded execution, not a security sandbox. Use execution-based verification only on trusted targets or inside an appropriate external sandbox. Keep backend invocation explicit, retain security guidance, and do not treat worker isolation as a security control. |
 
 # Glossary
 

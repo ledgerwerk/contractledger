@@ -7,7 +7,7 @@ title: Separate declaration validation from execution-based verification
 status: accepted
 section: solution_strategy
 order: 20
-version: 8
+version: 9
 drivers:
   - quality-0020
   - quality-0017
@@ -29,8 +29,8 @@ source_refs:
 
 ## Strategy
 
-Keep AST discovery, declaration validation, and baseline comparison in the native path. Run CrossHair and BasedPyright only through explicit optional commands.
+Keep AST discovery, declaration validation, and baseline comparison in the native path. Preserve the legacy direct CrossHair behavior. Run CrossHair symbolic analysis and Hypothesis concrete property testing through explicit optional verification commands, and BasedPyright through the explicit type-check command. Structured verification reports each backend attempt per condition and never treats concrete examples as symbolic confirmation.
 
 ## Trade-offs
 
-The split preserves a small non-executing core but leaves deeper analysis dependent on separate tools and their trust boundaries.
+The split preserves a small non-executing core but leaves deeper analysis dependent on separate optional tools and their trust boundaries. Worker isolation limits failure propagation but is not a security sandbox.

@@ -7,11 +7,11 @@ title: System context and trust boundaries
 status: accepted
 section: cross_cutting_concepts
 order: 10
-version: 21
+version: 26
 diagram_type: text
 caption:
-  ContractLedger actors, repository baseline policy, source, and optional external
-  verifiers
+  ContractLedger actors, repository state, optional verification backends,
+  and execution trust boundaries
 related_records:
   - block-0050
   - block-0051
@@ -32,6 +32,15 @@ source_refs:
   - path: docs/security.md
     role: documents
     reason: Shows the target-code execution trust boundary.
+  - path: contractledger/verification.py
+    role: documents
+    reason: Shows backend selection, condition evidence, and aggregate report behavior.
+  - path: contractledger/hypothesis_backend.py
+    role: documents
+    reason: Shows the external concrete-verification worker boundary.
+  - path: contractledger/hypothesis_worker.py
+    role: documents
+    reason: Shows target and strategy execution inside the Hypothesis worker.
 links:
   - rel: relates_to
     target: block-0050
@@ -49,7 +58,7 @@ links:
 
 ```text
 Developer / coding agent ----.                    .----> JSON and exit status
-                              \                  /
+                              \\                  /
 CI ---------------------------> ContractLedger CLI ----> Human dashboard
                                       |  |  |
                                       |  |  `----> Repository configuration
@@ -57,6 +66,7 @@ CI ---------------------------> ContractLedger CLI ----> Human dashboard
                                       `----------> Repository Python source
                                       |
                                       `-- optional external processes
-                                          CrossHair (may execute target code)
+                                          CrossHair (executes target code)
+                                          Hypothesis worker (executes target and strategy code)
                                           BasedPyright
 ```

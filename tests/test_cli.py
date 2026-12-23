@@ -595,6 +595,26 @@ def behavior_contract() -> None:
         self.assertEqual(data["capabilities"]["baseline_scope"], "repository")
         self.assertTrue(data["capabilities"]["terminal_dashboard"])
         self.assertTrue(data["capabilities"]["managed_baseline"])
+        self.assertEqual(data["capabilities"]["hypothesis"], "external_optional")
+
+    def test_verify_help_documents_backend_and_policy_options(self):
+        output = io.StringIO()
+        with (
+            patch("sys.argv", ["contractledger", "verify", "--help"]),
+            redirect_stdout(output),
+            self.assertRaises(SystemExit) as raised,
+        ):
+            main()
+
+        self.assertEqual(raised.exception.code, 0)
+        help_text = output.getvalue()
+        self.assertIn("--backend", help_text)
+        self.assertIn("--policy", help_text)
+        self.assertIn("strict-symbolic", help_text)
+        self.assertIn("per-condition timeout", help_text)
+        self.assertIn("--total-timeout", help_text)
+        self.assertIn("--min-valid-examples", help_text)
+        self.assertIn("--strategy-module", help_text)
 
     def test_config_and_baseline_domain_errors_are_json_and_have_exit_codes(self):
         with tempfile.TemporaryDirectory() as td:
@@ -771,6 +791,61 @@ def effectful_contract() -> int:
             7,
             targets=[f"{root / 'module.py'}:1"],
         )
+
+    def test_backend_policy_and_budget_options_parse(self):
+        args = build_parser().parse_args(
+            [
+                "verify",
+                "module.py",
+                "--backend",
+                "auto",
+                "--policy",
+                "tested",
+                "--total-timeout",
+                "2.5",
+                "--min-valid-examples",
+                "12",
+                "--strategy-module",
+                "project.strategies",
+            ]
+        )
+
+        self.assertEqual(args.backend, "auto")
+        self.assertEqual(args.policy, "tested")
+        self.assertEqual(args.total_timeout, 2.5)
+        self.assertEqual(args.min_valid_examples, 12)
+        self.assertEqual(args.strategy_modules, ["project.strategies"])
+
+    def test_verify_json_uses_versioned_condition_report(self):
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td)
+            (root / "module.py").write_text(
+                'def f() -> bool:\n    """post: __return__"""\n    return True\n',
+                encoding="utf-8",
+            )
+            args = build_parser().parse_args(["verify", "--json"])
+            output = io.StringIO()
+            report = {
+                "schema_version": 2,
+                "ok": True,
+                "status": "passed",
+                "summary": {"conditions": 1},
+                "conditions": [],
+                "targets": [],
+            }
+            with (
+                patch("contractledger.cli._root", return_value=root),
+                patch("contractledger.cli.verify_symbols", return_value=(report, 0)) as verify,
+                redirect_stdout(output),
+            ):
+                status = cmd_verify(args)
+
+        data = json.loads(output.getvalue())
+        self.assertEqual(status, 0)
+        self.assertEqual(data["schema_version"], 2)
+        self.assertEqual(verify.call_args.kwargs["selection"], "crosshair")
+        self.assertEqual(verify.call_args.kwargs["policy"], "strict-symbolic")
+        self.assertEqual(verify.call_args.kwargs["backend_names"], ("crosshair",))
 
     def test_verify_plan_options_parse(self):
         args = build_parser().parse_args(["verify", "module.py", "--pure-only", "--plan", "--json"])

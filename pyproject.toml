@@ -28,6 +28,9 @@ verify = [
   "crosshair-tool>=0.0.90",
   "basedpyright>=1.31",
 ]
+verification = [
+  "hypothesis>=6.100",
+]
 dev = [
   "pytest>=8",
   "ruff>=0.14",
@@ -52,7 +55,14 @@ where = ["."]
 include = ["contractledger*"]
 
 [tool.setuptools.package-data]
-contractledger = ["py.typed"]
+contractledger = [
+  "py.typed",
+  "hypothesis_backend.py",
+  "hypothesis_worker.py",
+  "verification.py",
+  "skills/contractledger/SKILL.md",
+  "skills/contractledger/references/*.md",
+]
 
 [tool.setuptools_scm]
 version_file = "contractledger/_version.py"

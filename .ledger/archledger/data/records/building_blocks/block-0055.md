@@ -9,7 +9,7 @@ section: building_block_view
 level: 2
 parent: block-0050
 order: 40
-version: 13
+version: 19
 diagram: null
 quality_characteristics:
   - minimal compatibility dependency footprint
@@ -28,6 +28,30 @@ source_refs:
   - path: tests/test_cli.py
     role: validates
     reason: Covers verifier command and missing-tool behavior.
+  - path: contractledger/verification.py
+    role: implements
+    reason:
+      Inventories conditions and applies backend selection, policies, and evidence
+      aggregation.
+  - path: contractledger/hypothesis_backend.py
+    role: implements
+    reason: Runs the optional concrete property-testing backend in an isolated worker.
+  - path: contractledger/hypothesis_worker.py
+    role: implements
+    reason: Constructs valid candidates and evaluates concrete contract conditions.
+  - path: tests/test_verification.py
+    role: validates
+    reason:
+      Covers condition-level reports, backend isolation, Hypothesis semantics,
+      and policy results.
+  - path: contractledger/skills/contractledger/SKILL.md
+    role: documents
+    reason: Packages agent verification guidance with the optional verification runners.
+  - path: contractledger/skills/contractledger/references/pydantic-verification.md
+    role: documents
+    reason:
+      Packages Pydantic verification recovery guidance with the optional verification
+      runners.
 links:
   - rel: implements
     target: content-0028
@@ -36,12 +60,14 @@ links:
 
 ## Motivation
 
-Offer deeper symbolic and type analysis without expanding the native runtime or importing verifier libraries into ContractLedger.
+Offer deeper symbolic, concrete, and type analysis without expanding the native runtime or importing verifier libraries into ContractLedger's CLI process.
 
 ## Contained building blocks
 
-`contractledger.runners` locates and invokes CrossHair and BasedPyright as external processes only when the corresponding command is selected. Packaging declares them in an optional verification extra.
+`contractledger.verification` inventories conditions, selects backends, applies assurance policy, and aggregates condition-level evidence. `contractledger.runners` launches CrossHair target workers, while `contractledger.hypothesis_backend` launches `contractledger.hypothesis_worker`. BasedPyright, CrossHair, and Hypothesis remain optional dependencies. Their behavior is selected explicitly through `verify` or `typecheck` commands.
 
 ## Important interfaces
 
-The runner delegates subprocess output and exit status. Symbolic execution can execute analyzed target code, so the caller must trust the target or provide an appropriate external sandbox.
+The legacy `verify PATH` invocation preserves direct CrossHair delegation. Structured verification emits schema-versioned target and condition records, including independent backend attempts, source locations, diagnostics, example counts, time budgets, and coverage gaps. CrossHair's `--timeout` remains per condition; `--total-timeout` bounds the complete structured run. `strict-symbolic` requires CrossHair confirmation, while `tested` accepts sufficient concrete Hypothesis examples without calling them proof.
+
+Execution workers isolate verifier failures and support bounded runs. They execute target and strategy code and are not security sandboxes.

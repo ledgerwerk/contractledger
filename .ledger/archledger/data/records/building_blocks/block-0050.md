@@ -9,7 +9,7 @@ section: building_block_view
 level: 1
 parent: block-0074
 order: 10
-version: 39
+version: 40
 interfaces:
   - block-0051
 location:
@@ -82,7 +82,7 @@ links:
 
 ## Purpose and responsibility
 
-ContractLedger is a local Python command-line application for discovering and validating declared contracts in a repository. It reads repository configuration, inspects Python source without importing target modules, resolves public exports, records callable signatures, separates behavior clauses from effects metadata, compares the full repository contract set with the configured baseline, and reports human-readable or versioned JSON results. Manual mode requires explicit acceptance; managed mode is opt-in and provides validated synchronization of generated state. Optional symbolic and type analysis runs through separate external tools.
+ContractLedger is a local Python command-line application for discovering and validating declared contracts in a repository. It reads repository configuration, inspects Python source without importing target modules, resolves public exports, records callable signatures, separates behavior clauses from effects metadata, compares the full repository contract set with the configured baseline, and reports human-readable or versioned JSON results. Manual mode requires explicit acceptance; managed mode is opt-in and provides validated synchronization of generated state. Optional CrossHair symbolic analysis, Hypothesis concrete property testing, and BasedPyright type checking run through separate external tools. Structured contract verification aggregates backend evidence per condition.
 
 ## Boundary
 

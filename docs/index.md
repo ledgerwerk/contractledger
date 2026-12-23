@@ -1,6 +1,6 @@
 # ContractLedger documentation
 
-ContractLedger turns Python docstring contracts into a reviewable, repository-approved contract surface for developers, coding agents, and CI. It discovers declarations from source without importing target modules, validates their syntax, protects an explicitly approved repository-wide baseline, and can delegate deeper analysis to CrossHair and BasedPyright.
+ContractLedger turns Python docstring contracts into a reviewable, repository-approved contract surface for developers, coding agents, and CI. It discovers declarations from source without importing target modules, validates their syntax, protects an explicitly approved repository-wide baseline, and can delegate symbolic verification to CrossHair, concrete property testing to Hypothesis, and type checking to BasedPyright.
 
 > ContractLedger protects declared contracts. It does not prove arbitrary implementation correctness or infer complete runtime effects.
 
@@ -36,6 +36,7 @@ configuration
 cli
 baselines
 verification
+verification-migration
 machine-interface
 agent-workflow
 security

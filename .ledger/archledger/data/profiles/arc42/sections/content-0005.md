@@ -7,7 +7,7 @@ section: building_block_view
 title: Building Block View
 order: 50
 status: accepted
-version: 3
+version: 4
 body_format: markdown
 ---
 
@@ -21,5 +21,7 @@ body_format: markdown
 - `contractledger/config.py` loads repository configuration.
 - `contractledger/baseline.py` stores and compares approved contracts.
 - `contractledger/scan_cache.py` maintains disposable per-file scan results.
-- `contractledger/runners.py` invokes optional verification tools.
+- `contractledger/runners.py` launches optional CrossHair workers.
+- `contractledger/verification.py` aggregates condition-level backend evidence.
+- `contractledger/hypothesis_backend.py` and `contractledger/hypothesis_worker.py` implement concrete testing.
 - `contractledger/view.py` renders the terminal dashboard.

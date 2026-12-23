@@ -3,7 +3,7 @@ schema_version: 2
 object_type: release
 versioning:
   schema_version: 1
-  revision: 7
+  revision: 9
 version: 0.1.1
 status: planned
 history_state: curated
@@ -16,8 +16,9 @@ changelog_file: docs/changelog.md
 boundary_ref: null
 source_refs:
 - tl:task-0004
+- tl:task-0005
 source_count: null
-entry_count: 6
+entry_count: 7
 artifact_count: 0
 git_base_ref: null
 git_base_sha: null
