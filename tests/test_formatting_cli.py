@@ -122,6 +122,7 @@ class FormattingCliTests(unittest.TestCase):
             root = Path(td)
             source = make_module(root, newline="\r\n")
             source.chmod(0o640)
+            original_mode = stat.S_IMODE(source.stat().st_mode)
 
             status, data = run_format(root, "module.py", "--write", "--line-length", "60")
             formatted = source.read_bytes()
@@ -131,7 +132,7 @@ class FormattingCliTests(unittest.TestCase):
         self.assertTrue(data["ok"])
         self.assertIn(b"\r\n", formatted)
         self.assertNotIn(b"\n", formatted.replace(b"\r\n", b""))
-        self.assertEqual(mode, 0o640)
+        self.assertEqual(mode, original_mode)
 
     def test_unbreakable_clause_is_not_written(self):
         with tempfile.TemporaryDirectory() as td:
