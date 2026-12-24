@@ -8,8 +8,24 @@ from .signatures import CallableSignature
 
 
 @dataclass(frozen=True)
+class _SourceSpan:
+    start_line: int
+    start_column: int
+    end_line: int
+    end_column: int
+
+    def to_dict(self) -> dict[str, int]:
+        return asdict(self)
+
+
+@dataclass(frozen=True)
 class Clause:
-    """inv: (self.kind in ("pre", "inv", "raises") or self.kind == "post" or self.kind.startswith("post[") or self.kind.startswith("post ")) and ":" in self.raw and self.raw.split(":", 1)[0].strip() == self.kind and self.expression == self.raw.split(":", 1)[1].strip()
+    """inv: (
+        (self.kind in ("pre", "inv", "raises") or self.kind == "post" or
+        self.kind.startswith("post[") or self.kind.startswith("post ")) and ":" in self.raw and
+        self.raw.split(":", 1)[0].strip() == self.kind and self.expression == self.raw.split(":",
+        1)[1].strip()
+    )
 
     Effects:
     pure"""  # noqa: E501
@@ -17,17 +33,32 @@ class Clause:
     kind: str
     expression: str
     raw: str
+    docstring_span: _SourceSpan | None = None
+    source_span: _SourceSpan | None = None
 
     def to_dict(self) -> dict[str, Any]:
         """post[]: __return__["kind"] == self.kind
         Effects:
             pure"""
-        return asdict(self)
+        data: dict[str, Any] = {
+            "kind": self.kind,
+            "expression": self.expression,
+            "raw": self.raw,
+        }
+        if self.docstring_span is not None:
+            data["docstring_span"] = self.docstring_span.to_dict()
+        if self.source_span is not None:
+            data["source_span"] = self.source_span.to_dict()
+        return data
 
 
 @dataclass(frozen=True)
 class SymbolContract:
-    """inv: self.symbol == f"{self.path}:{self.qualname}" and self.lineno > 0 and self.end_lineno >= self.lineno and (self.kind != "class" or all(clause.kind == "inv" for clause in self.clauses))
+    """inv: (
+        self.symbol == f"{self.path}:{self.qualname}" and self.lineno > 0 and self.end_lineno >=
+        self.lineno and (self.kind != "class" or all(clause.kind == "inv" for clause in
+        self.clauses))
+    )
 
     Effects:
     pure"""  # noqa: E501
@@ -48,6 +79,7 @@ class SymbolContract:
     purity_facts: PurityFacts | None = None
     docstring_present: bool = False
     source_hash: str = ""
+    effects_span: _SourceSpan | None = None
 
     @property
     def has_behavior_contract(self) -> bool:
@@ -92,16 +124,26 @@ class SymbolContract:
             pure"""
         return {
             "symbol": self.symbol,
-            "clauses": [c.to_dict() for c in self.clauses],
+            "clauses": [
+                {"kind": c.kind, "expression": c.expression, "raw": c.raw} for c in self.clauses
+            ],
             "effects": list(self.effects),
         }
 
     def to_dict(self) -> dict[str, Any]:
-        """post[]: __return__["has_contract"] == self.has_contract and __return__["has_declaration"] == self.has_declaration and __return__["has_behavior_contract"] == self.has_behavior_contract and __return__["has_effect_declaration"] == self.has_effect_declaration
+        """post[]: (
+            __return__["has_contract"] == self.has_contract and __return__["has_declaration"] ==
+            self.has_declaration and __return__["has_behavior_contract"] ==
+            self.has_behavior_contract and __return__["has_effect_declaration"] ==
+            self.has_effect_declaration
+        )
 
         Effects:
         pure"""  # noqa: E501
         data = asdict(self)
+        data["clauses"] = [clause.to_dict() for clause in self.clauses]
+        if self.effects_span is None:
+            data.pop("effects_span")
         data["has_contract"] = self.has_contract
         data["has_declaration"] = self.has_declaration
         data["has_behavior_contract"] = self.has_behavior_contract
@@ -111,7 +153,10 @@ class SymbolContract:
 
 @dataclass(frozen=True)
 class ExportContract:
-    """inv: self.symbol == f"{self.module}:{self.name}" and bool(self.name) and bool(self.resolution_chain) and self.resolution_chain[0] == self.symbol
+    """inv: (
+        self.symbol == f"{self.module}:{self.name}" and bool(self.name) and
+        bool(self.resolution_chain) and self.resolution_chain[0] == self.symbol
+    )
 
     Effects:
     pure"""  # noqa: E501
@@ -123,7 +168,9 @@ class ExportContract:
     resolution_chain: tuple[str, ...]
 
     def to_dict(self) -> dict[str, Any]:
-        """post[]: __return__["symbol"] == self.symbol and __return__["definition"] == self.definition
+        """post[]: (
+            __return__["symbol"] == self.symbol and __return__["definition"] == self.definition
+        )
 
         Effects:
         pure"""  # noqa: E501
@@ -132,7 +179,10 @@ class ExportContract:
 
 @dataclass(frozen=True)
 class Finding:
-    """inv: self.level in ("error", "warning") and bool(self.code) and bool(self.message) and (self.symbol is None or bool(self.symbol))
+    """inv: (
+        self.level in ("error", "warning") and bool(self.code) and bool(self.message) and
+        (self.symbol is None or bool(self.symbol))
+    )
 
     Effects:
     pure"""  # noqa: E501
@@ -141,13 +191,22 @@ class Finding:
     code: str
     symbol: str | None
     message: str
+    source_span: _SourceSpan | None = None
 
     def to_dict(self) -> dict[str, Any]:
-        """post[]: __return__["level"] == self.level and __return__["code"] == self.code and __return__["symbol"] == self.symbol and __return__["message"] == self.message
+        """post[]: (
+            __return__["level"] == self.level and __return__["code"] == self.code and
+            __return__["symbol"] == self.symbol and __return__["message"] == self.message
+        )
 
         Effects:
         pure"""  # noqa: E501
-        return asdict(self)
+        data = asdict(self)
+        if self.source_span is None:
+            data.pop("source_span")
+        else:
+            data["source_span"] = self.source_span.to_dict()
+        return data
 
 
 @dataclass(frozen=True)
@@ -171,7 +230,11 @@ class ScanResult:
 
 @dataclass
 class BaselineDiff:
-    """inv: self.clean == (not any((self.added, self.changed, self.removed, self.api_added, self.api_removed, self.api_retargeted, self.signature_changed, self.behavior_changed, self.effects_changed, self.mode_changed, self.signature_protection_changed)))
+    """inv: (
+        self.clean == (not any((self.added, self.changed, self.removed, self.api_added,
+        self.api_removed, self.api_retargeted, self.signature_changed, self.behavior_changed,
+        self.effects_changed, self.mode_changed, self.signature_protection_changed)))
+    )
 
     Effects:
     pure"""  # noqa: E501
@@ -192,7 +255,11 @@ class BaselineDiff:
     def clean(self) -> bool:
         """Whether no contract or policy drift was detected.
 
-        post[]: __return__ == (not any((self.added, self.changed, self.removed, self.api_added, self.api_removed, self.api_retargeted, self.signature_changed, self.behavior_changed, self.effects_changed, self.mode_changed, self.signature_protection_changed)))
+        post[]: (
+            __return__ == (not any((self.added, self.changed, self.removed, self.api_added,
+            self.api_removed, self.api_retargeted, self.signature_changed, self.behavior_changed,
+            self.effects_changed, self.mode_changed, self.signature_protection_changed)))
+        )
         Effects:
             pure"""  # noqa: E501
         return not any(
@@ -212,7 +279,16 @@ class BaselineDiff:
         )
 
     def to_dict(self) -> dict[str, Any]:
-        """post[]: __return__["clean"] == self.clean and __return__["added"] == sorted(self.added) and __return__["changed"] == sorted(self.changed) and __return__["removed"] == sorted(self.removed) and __return__["api_added"] == sorted(self.api_added) and __return__["api_removed"] == sorted(self.api_removed) and __return__["api_retargeted"] == sorted(self.api_retargeted) and __return__["signature_changed"] == sorted(self.signature_changed) and __return__["behavior_changed"] == sorted(self.behavior_changed) and __return__["effects_changed"] == sorted(self.effects_changed)
+        """post[]: (
+            __return__["clean"] == self.clean and __return__["added"] == sorted(self.added) and
+            __return__["changed"] == sorted(self.changed) and __return__["removed"] ==
+            sorted(self.removed) and __return__["api_added"] == sorted(self.api_added) and
+            __return__["api_removed"] == sorted(self.api_removed) and __return__["api_retargeted"]
+            == sorted(self.api_retargeted) and __return__["signature_changed"] ==
+            sorted(self.signature_changed) and __return__["behavior_changed"] ==
+            sorted(self.behavior_changed) and __return__["effects_changed"] ==
+            sorted(self.effects_changed)
+        )
 
         Effects:
         pure"""  # noqa: E501

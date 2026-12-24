@@ -3,15 +3,17 @@ from __future__ import annotations
 import ast
 import hashlib
 import inspect
+import io
 import os
 import stat
+import tokenize
 from dataclasses import replace
 from pathlib import Path
 
 from .config import Config
 from .effects import analyze_purity
 from .exports import ModuleExports, parse_module_exports, resolve_public_exports
-from .model import Clause, ExportContract, Finding, ScanResult, SymbolContract
+from .model import Clause, ExportContract, Finding, ScanResult, SymbolContract, _SourceSpan  # pyright: ignore[reportPrivateUsage]
 from .scan_cache import ScanCache
 from .signatures import signature_from_ast
 
@@ -30,40 +32,265 @@ def _parse_clause(line: str) -> Clause | None:
     return None
 
 
+def _expression_complete(expression: str) -> bool:
+    closing = {
+        ")": "(",
+        "]": "[",
+        "}": "{",
+    }
+    opening = set(closing.values())
+    stack: list[str] = []
+    try:
+        for token in tokenize.generate_tokens(io.StringIO(expression).readline):
+            if token.type != tokenize.OP:
+                continue
+            if token.string in opening:
+                stack.append(token.string)
+            elif token.string in closing:
+                if not stack or stack[-1] != closing[token.string]:
+                    return True
+                stack.pop()
+    except (tokenize.TokenError, IndentationError):
+        return False
+    return not stack
+
+
+def _clause_boundary(expression: str, line: str) -> bool:
+    if line.strip() != "Effects:" and _parse_clause(line) is None:
+        return False
+    candidate_line = expression.count("\n") + 2
+    source = f"{expression}\n{line}"
+    try:
+        for token in tokenize.generate_tokens(io.StringIO(source).readline):
+            if token.start[0] != candidate_line:
+                continue
+            if token.type in (tokenize.INDENT, tokenize.DEDENT, tokenize.NL, tokenize.NEWLINE):
+                continue
+            return token.type == tokenize.NAME
+    except (tokenize.TokenError, IndentationError):
+        return False
+    return False
+
+
+def _cleaned_docstring_line_map(docstring: str) -> tuple[tuple[int, int], ...] | None:
+    source_lines = docstring.expandtabs().splitlines()
+    if not source_lines:
+        return ()
+    margin = min(
+        (len(line) - len(line.lstrip()) for line in source_lines[1:] if line.strip()),
+        default=0,
+    )
+    cleaned_lines = [source_lines[0].strip()]
+    line_map = [(0, len(source_lines[0]) - len(source_lines[0].lstrip()))]
+    for index, line in enumerate(source_lines[1:], start=1):
+        cleaned_lines.append(line[margin:].rstrip())
+        line_map.append((index, margin))
+    while cleaned_lines and not cleaned_lines[-1]:
+        cleaned_lines.pop()
+        line_map.pop()
+    while cleaned_lines and not cleaned_lines[0]:
+        cleaned_lines.pop(0)
+        line_map.pop(0)
+    if "\n".join(cleaned_lines) != inspect.cleandoc(docstring):
+        return None
+    return tuple(line_map)
+
+
+def _source_span_for_clause(
+    source: str,
+    docstring_node: ast.Expr,
+    docstring: str,
+    span: _SourceSpan | None,
+) -> _SourceSpan | None:
+    if span is None or "\t" in docstring:
+        return None
+    line_map = _cleaned_docstring_line_map(docstring)
+    if line_map is None or span.start_line > len(line_map) or span.end_line > len(line_map):
+        return None
+    segment = ast.get_source_segment(source, docstring_node)
+    if segment is None:
+        return None
+    try:
+        string_tokens = [
+            token
+            for token in tokenize.generate_tokens(io.StringIO(segment).readline)
+            if token.type == tokenize.STRING
+        ]
+    except (tokenize.TokenError, IndentationError):
+        return None
+    if len(string_tokens) != 1:
+        return None
+    token = string_tokens[0]
+    token_text = token.string
+    prefix_end = 0
+    while prefix_end < len(token_text) and token_text[prefix_end].isalpha():
+        prefix_end += 1
+    if token_text[:prefix_end].lower() not in ("", "r", "u"):
+        return None
+    delimiter = next(
+        (quote for quote in ('"""', "'''", '"', "'") if token_text.startswith(quote, prefix_end)),
+        None,
+    )
+    if delimiter is None or not token_text.endswith(delimiter):
+        return None
+    content_start = prefix_end + len(delimiter)
+    content_end = len(token_text) - len(delimiter)
+    content = token_text[content_start:content_end]
+    try:
+        decoded = ast.literal_eval(token_text)
+    except (SyntaxError, ValueError):
+        return None
+    if not isinstance(decoded, str) or decoded != docstring or content != decoded:
+        return None
+
+    source_lines = source.splitlines()
+    source_line = source_lines[docstring_node.lineno - 1]
+    try:
+        node_column = len(source_line.encode("utf-8")[: docstring_node.col_offset].decode("utf-8"))
+    except UnicodeDecodeError:
+        return None
+    token_line = docstring_node.lineno + token.start[0] - 1
+    token_column = node_column + token.start[1] if token.start[0] == 1 else token.start[1]
+    content_line = token_line
+    content_column = token_column + content_start
+
+    def map_position(line: int, column: int) -> tuple[int, int]:
+        source_docstring_line, source_docstring_column = line_map[line - 1]
+        source_column = source_docstring_column + column
+        if source_docstring_line == 0:
+            source_column += content_column
+        return content_line + source_docstring_line, source_column
+
+    start_line, start_column = map_position(span.start_line, span.start_column)
+    end_line, end_column = map_position(span.end_line, span.end_column)
+    return _SourceSpan(start_line, start_column, end_line, end_column)
+
+
+def _parse_node_docstring(
+    node: ast.ClassDef | ast.FunctionDef | ast.AsyncFunctionDef,
+    source: str,
+) -> tuple[tuple[Clause, ...], tuple[str, ...], str | None, _SourceSpan | None]:
+    docstring = ast.get_docstring(node, clean=False)
+    clauses, effects, effects_docstring_span = _parse_docstring_details(docstring)
+    if (
+        docstring is None
+        or not node.body
+        or not isinstance(node.body[0], ast.Expr)
+        or not isinstance(node.body[0].value, ast.Constant)
+        or not isinstance(node.body[0].value.value, str)
+    ):
+        return clauses, effects, docstring, None
+    docstring_node = node.body[0]
+    clauses = tuple(
+        replace(
+            clause,
+            source_span=_source_span_for_clause(
+                source,
+                docstring_node,
+                docstring,
+                clause.docstring_span,
+            ),
+        )
+        for clause in clauses
+    )
+    effects_span = (
+        _source_span_for_clause(source, docstring_node, docstring, effects_docstring_span)
+        if effects_docstring_span is not None
+        else None
+    )
+    return clauses, effects, docstring, effects_span
+
+
 def parse_docstring(
     docstring: str | None,
 ) -> tuple[tuple[Clause, ...], tuple[str, ...]]:
-    """post[]: len(__return__) == 2 and len(__return__[1]) == len(set(__return__[1])) and all(clause.kind in ("pre", "inv", "raises") or clause.kind == "post" or clause.kind.startswith("post[") or clause.kind.startswith("post ") for clause in __return__[0])
+    """post[]: (
+        len(__return__) == 2 and len(__return__[1]) == len(set(__return__[1])) and all(clause.kind
+        in ("pre", "inv", "raises") or clause.kind == "post" or clause.kind.startswith("post[") or
+        clause.kind.startswith("post ") for clause in __return__[0])
+    )
 
     Effects:
     pure"""  # noqa: E501
+    clauses, effects, _ = _parse_docstring_details(docstring)
+    return clauses, effects
+
+
+def _parse_docstring_details(
+    docstring: str | None,
+) -> tuple[tuple[Clause, ...], tuple[str, ...], _SourceSpan | None]:
     if not docstring:
-        return (), ()
+        return (), (), None
     lines = inspect.cleandoc(docstring).splitlines()
     clauses: list[Clause] = []
     effects: list[str] = []
+    effects_span: _SourceSpan | None = None
     in_effects = False
-    for raw in lines:
+    index = 0
+    while index < len(lines):
+        raw = lines[index]
         stripped = raw.strip()
         if stripped == "Effects:":
             in_effects = True
+            index += 1
             continue
         clause = _parse_clause(raw)
         if clause is not None:
-            clauses.append(clause)
+            end = index + 1
+            if clause.kind != "raises" and clause.expression.startswith("("):
+                expression_lines = [clause.expression]
+                end = index + 1
+                while not _expression_complete("\n".join(expression_lines)) and end < len(lines):
+                    continuation = lines[end]
+                    if _clause_boundary("\n".join(expression_lines), continuation):
+                        break
+                    expression_lines.append(continuation)
+                    end += 1
+                expression = "\n".join(expression_lines).strip()
+                raw_clause = raw.strip()
+                if end > index + 1:
+                    raw_clause += "\n" + "\n".join(lines[index + 1 : end])
+                clause = Clause(clause.kind, expression, raw_clause)
+            span = _SourceSpan(
+                index + 1,
+                len(raw) - len(raw.lstrip()),
+                end,
+                len(lines[end - 1].rstrip()),
+            )
+            clauses.append(replace(clause, docstring_span=span))
+            index = end
             in_effects = False
             continue
         if in_effects:
             if not stripped:
                 in_effects = False
+                index += 1
                 continue
             if stripped.endswith(":") and not stripped.startswith(("-", "*")):
                 in_effects = False
+                index += 1
                 continue
             effect = stripped.lstrip("-* ").strip()
             if effect:
                 effects.append(effect)
-    return tuple(clauses), tuple(dict.fromkeys(effects))
+                line_span = _SourceSpan(
+                    index + 1,
+                    len(raw) - len(raw.lstrip()),
+                    index + 1,
+                    len(raw.rstrip()),
+                )
+                effects_span = (
+                    line_span
+                    if effects_span is None
+                    else _SourceSpan(
+                        effects_span.start_line,
+                        effects_span.start_column,
+                        line_span.end_line,
+                        line_span.end_column,
+                    )
+                )
+        index += 1
+    return tuple(clauses), tuple(dict.fromkeys(effects)), effects_span
 
 
 def _hash_node(node: ast.AST) -> str:
@@ -95,8 +322,9 @@ def _annotated_arg_names(
 
 
 class _Visitor(ast.NodeVisitor):
-    def __init__(self, relpath: str) -> None:
+    def __init__(self, relpath: str, source: str) -> None:
         self.relpath = relpath
+        self.source = source
         self.stack: list[tuple[str, str]] = []
         self.symbols: list[SymbolContract] = []
 
@@ -114,7 +342,7 @@ class _Visitor(ast.NodeVisitor):
 
     def _record_function(self, node: ast.FunctionDef | ast.AsyncFunctionDef) -> None:
         qualname = self._qualname(node.name)
-        clauses, effects = parse_docstring(ast.get_docstring(node, clean=False))
+        clauses, effects, docstring, effects_span = _parse_node_docstring(node, self.source)
         self.symbols.append(
             SymbolContract(
                 symbol=f"{self.relpath}:{qualname}",
@@ -139,15 +367,15 @@ class _Visitor(ast.NodeVisitor):
                         "self" if node.name != "__init__" and "self" in _arg_names(node) else None
                     ),
                 ),
-                docstring_present=ast.get_docstring(node, clean=False) is not None,
+                docstring_present=docstring is not None,
                 source_hash=_hash_node(node),
+                effects_span=effects_span,
             )
         )
 
     def visit_ClassDef(self, node: ast.ClassDef) -> None:
         qualname = self._qualname(node.name)
-        docstring = ast.get_docstring(node, clean=False)
-        clauses, effects = parse_docstring(docstring)
+        clauses, effects, docstring, effects_span = _parse_node_docstring(node, self.source)
         self.symbols.append(
             SymbolContract(
                 symbol=f"{self.relpath}:{qualname}",
@@ -163,6 +391,7 @@ class _Visitor(ast.NodeVisitor):
                 clauses=tuple(clause for clause in clauses if clause.kind == "inv"),
                 effects=effects,
                 docstring_present=docstring is not None,
+                effects_span=effects_span,
                 source_hash=_hash_node(node),
             )
         )
@@ -256,7 +485,7 @@ def _scan_file(
             ),
         )
 
-    visitor = _Visitor(relpath)
+    visitor = _Visitor(relpath, source)
     visitor.visit(tree)
     symbols = tuple(visitor.symbols)
     surface = parse_module_exports(relpath, source) if config.public_mode == "exports" else None
@@ -269,7 +498,10 @@ def discover(root: Path, target: Path, config: Config) -> ScanResult:
 
     Fail with findings when a target or source file cannot be inspected or parsed.
 
-    post[]: __return__.symbols == tuple(sorted(__return__.symbols, key=lambda symbol: (symbol.path, symbol.lineno, symbol.qualname)))
+    post[]: (
+        __return__.symbols == tuple(sorted(__return__.symbols, key=lambda symbol: (symbol.path,
+        symbol.lineno, symbol.qualname)))
+    )
     Effects:
         filesystem-read
         filesystem-write

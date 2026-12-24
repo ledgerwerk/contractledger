@@ -11,6 +11,7 @@ from contractledger.baseline import (
     BaselineError,
     accept,
     current_contracts,
+    current_snapshot,
     diff,
     load,
 )
@@ -46,7 +47,7 @@ class BaselineTests(unittest.TestCase):
                 self.assertEqual(replace.call_args.args[0].parent, path.parent)
                 self.assertEqual(replace.call_args.args[1], path)
             first_bytes = path.read_bytes()
-            self.assertEqual(json.loads(first_bytes)["schema_version"], 2)
+            self.assertEqual(json.loads(first_bytes)["schema_version"], 3)
 
             accept(root, symbols)
 
@@ -76,6 +77,17 @@ class BaselineTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as td:
             self.assertIsNone(load(Path(td)))
 
+    def test_load_rejects_schema3_baselines(self):
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td)
+            (root / "module.py").write_text(
+                'def f() -> bool:\n    """post[]: __return__ is True"""\n    return True\n',
+                encoding="utf-8",
+            )
+            accept(root, scan(root))
+            with self.assertRaises(BaselineError):
+                load(root)
+
     def test_load_rejects_malformed_and_invalid_baselines(self):
         contract = {"symbol": "module.py:first", "clauses": [], "effects": ["pure"]}
         valid_fingerprint = hashlib.sha256(
@@ -84,7 +96,7 @@ class BaselineTests(unittest.TestCase):
         cases = [
             ("not-json", "invalid-baseline"),
             ([], "invalid-baseline"),
-            ({"schema_version": 3, "contracts": {}}, "unsupported-baseline-schema"),
+            ({"schema_version": 4, "contracts": {}}, "unsupported-baseline-schema"),
             ({"schema_version": 1, "contracts": []}, "invalid-baseline"),
             (
                 {
@@ -234,7 +246,63 @@ def added() -> None:
             self.assertEqual(result.changed, ["module.py:first"])
             self.assertEqual(result.removed, ["module.py:removed"])
 
-    def test_schema1_migrates_deterministically_to_schema2(self):
+    def test_schema3_identity_ignores_whitespace_and_outer_parentheses(self):
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td)
+            source = root / "module.py"
+            source.write_text(
+                'def first(value: int) -> int:\n    """pre: value > 0"""\n    return value\n',
+                encoding="utf-8",
+            )
+            baseline_path = accept(root, scan(root), CONFIG)
+            self.assertEqual(json.loads(baseline_path.read_text())["schema_version"], 3)
+
+            source.write_text(
+                "def first(value: int) -> int:\n"
+                '    """\n    pre: (\n        (value) > 0\n    )\n    """\n'
+                "    return value\n",
+                encoding="utf-8",
+            )
+            self.assertTrue(diff(root, scan(root), CONFIG).clean)
+
+            source.write_text(
+                'def first(value: int) -> int:\n    """pre: value >= 0"""\n    return value\n',
+                encoding="utf-8",
+            )
+            changed = diff(root, scan(root), CONFIG)
+            self.assertEqual(changed.behavior_changed, ["module.py:first"])
+
+    def test_schema2_keeps_legacy_raw_expression_fingerprint_semantics(self):
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td)
+            source = root / "module.py"
+            source.write_text(
+                'def first(value: int) -> int:\n    """pre: value > 0"""\n    return value\n',
+                encoding="utf-8",
+            )
+            symbols = scan(root)
+            baseline_path = root / BASELINE_PATH
+            baseline_path.parent.mkdir(parents=True)
+            baseline_path.write_text(
+                json.dumps(current_snapshot(symbols, (), CONFIG)),
+                encoding="utf-8",
+            )
+            original = baseline_path.read_bytes()
+
+            self.assertEqual(load(root)["schema_version"], 2)
+            self.assertTrue(diff(root, symbols, CONFIG).clean)
+            source.write_text(
+                "def first(value: int) -> int:\n"
+                '    """\n    pre: (\n        value > 0\n    )\n    """\n'
+                "    return value\n",
+                encoding="utf-8",
+            )
+            legacy_diff = diff(root, scan(root), CONFIG)
+
+            self.assertEqual(legacy_diff.behavior_changed, ["module.py:first"])
+            self.assertEqual(baseline_path.read_bytes(), original)
+
+    def test_schema1_migrates_deterministically_to_schema3(self):
         with tempfile.TemporaryDirectory() as td:
             root = Path(td)
             (root / "module.py").write_text(
@@ -253,7 +321,7 @@ def added() -> None:
             self.assertTrue(diff(root, symbols, CONFIG).clean)
             accept(root, symbols, CONFIG)
             migrated = path.read_bytes()
-            self.assertEqual(json.loads(migrated)["schema_version"], 2)
+            self.assertEqual(json.loads(migrated)["schema_version"], 3)
             accept(root, symbols, CONFIG)
 
             self.assertEqual(path.read_bytes(), migrated)

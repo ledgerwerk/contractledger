@@ -16,6 +16,27 @@ raises: EXCEPTION_DECLARATION
 
 `post[]` and `post[name,...]` follow PEP 316-style clause spellings. ContractLedger records the clause text and syntax-checks non-`raises` expressions as Python expressions. It does not execute them during discovery or `check`, nor does it validate exception names in `raises:`. A `raises:` clause must contain a non-empty declaration.
 
+Expression clauses may span physical lines when the expression is explicitly parenthesized. The opening parenthesis must follow the clause marker; nested parentheses, strings, and comments are parsed as Python tokens:
+
+```python
+def approve(record: Record) -> bool:
+    """Approve a record.
+
+    pre: (
+        record.owner is not None
+        and record.status != "blocked"
+    )
+    post[previous_status]: (
+        __return__ is True
+        and record.status == "approved"
+        and previous_status != record.status
+    )
+    """
+    return True
+```
+
+The same syntax is supported for `post[]` and class-level `inv:`. ContractLedger does not evaluate these expressions during discovery or native checks. `raises:` and `Effects:` retain their existing metadata syntax and are not rewritten by the contract formatter; overlong metadata is reported when its source span is available.
+
 ## Class clauses
 
 Class docstrings may declare invariants:
@@ -39,7 +60,7 @@ The standard vocabulary also includes `filesystem-read`, `filesystem-write`, `ne
 
 `[effects].mode` selects `warn` (the default) or `strict` handling for unknown and noncanonical names. Projects can add kebab-case names with `[effects].allow`. Aliases such as `random` and `process_exec` are reported as noncanonical and should be replaced by their canonical names. `pure` cannot be combined with another effect.
 
-Effects remain declaration metadata. ContractLedger does not infer a complete effect set or enforce declared effects. It reports only conservative contradictions supported by direct AST evidence, such as a pure method mutating `self` or a pure function writing a global. Selected known effectful calls produce warnings. These checks are not a sandbox and do not prove purity. Effects are independently represented in the schema-2 baseline.
+Effects remain declaration metadata. ContractLedger does not infer a complete effect set or enforce declared effects. It reports only conservative contradictions supported by direct AST evidence, such as a pure method mutating `self` or a pure function writing a global. Selected known effectful calls produce warnings. These checks are not a sandbox and do not prove purity. Effects are independently represented in baseline records.
 
 ## Validation and findings
 

@@ -38,6 +38,12 @@ contractledger verify PATH --plan --json
 
 Without structured options, `verify PATH` delegates path-wide analysis to CrossHair and preserves its output and exit status. `--timeout` remains CrossHair's per-condition timeout. `--plan --json` is an AST preflight and does not execute target modules or start CrossHair.
 
+## Multiline contract compatibility
+
+Native discovery and checks support explicitly parenthesized multiline `pre`, `post`, post-capture, and `inv` expressions. CrossHair parses PEP 316 docstrings independently. The tested CrossHair 0.0.118 does not accept these multiline clauses; ContractLedger reports `multiline_contract_unsupported` for its legacy and structured CrossHair paths rather than silently dropping a condition or treating it as confirmed. Recheck this behavior against the installed CrossHair version when upgrading.
+
+With structured `auto` or `all`, Hypothesis may retain an explicit fallback attempt for a condition CrossHair cannot parse. A `tested` result is concrete evidence, not proof. The `strict-symbolic` policy remains unsatisfied unless CrossHair confirms every required condition.
+
 ## 4. Structured, condition-level verification
 
 Structured verification isolates targets in worker processes and reports evidence per contract condition. Install Hypothesis with its dedicated optional extra, or install both extras when using fallback:

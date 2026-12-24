@@ -12,12 +12,19 @@ from typing import Any
 
 from . import __version__
 from .baseline import BASELINE_PATH, BaselineError, write_snapshot
+from .baseline import _load_supported as load_baseline  # pyright: ignore[reportPrivateUsage]
 from .baseline import accept as accept_baseline
 from .baseline import diff as diff_baseline
-from .baseline import load as load_baseline
 from .checks import validate
 from .config import Config, ConfigError, init_config, load_config
 from .contracts import discover
+from .formatting import (
+    FormatDiagnostic,
+    FormatFilePlan,
+    FormatSourceChangedError,
+    plan_format_file,
+    write_format_file,
+)
 from .model import BaselineDiff, Finding, ScanResult, SymbolContract
 from .runners import run_basedpyright, run_crosshair
 from .verification import verify_symbols
@@ -79,7 +86,7 @@ def _baseline_summary(
         "schema_version": baseline["schema_version"],
         "mode": baseline.get("mode"),
         "signature_protection_available": (
-            baseline.get("schema_version") == 2 and baseline.get("protect_signatures") is True
+            baseline.get("schema_version") in (2, 3) and baseline.get("protect_signatures") is True
         ),
     }
 
@@ -667,14 +674,14 @@ def cmd_baseline_sync(args: argparse.Namespace) -> int:
         "schema_version": None if before_baseline is None else before_baseline["schema_version"],
         "signature_protection_available": (
             before_baseline is not None
-            and before_baseline.get("schema_version") == 2
+            and before_baseline.get("schema_version") in (2, 3)
             and before_baseline.get("protect_signatures") is True
         ),
         **before_diff.to_dict(),
         "clean": before_baseline is not None and before_diff.clean,
     }
     updated = (
-        before_baseline is None or before_baseline["schema_version"] != 2 or not before_diff.clean
+        before_baseline is None or before_baseline["schema_version"] != 3 or not before_diff.clean
     )
     if updated:
         write_snapshot(root, scan_result.symbols, config, scan_result.exports)
@@ -686,7 +693,7 @@ def cmd_baseline_sync(args: argparse.Namespace) -> int:
         "schema_version": None if after_baseline is None else after_baseline["schema_version"],
         "signature_protection_available": (
             after_baseline is not None
-            and after_baseline.get("schema_version") == 2
+            and after_baseline.get("schema_version") in (2, 3)
             and after_baseline.get("protect_signatures") is True
         ),
         **after_diff.to_dict(),
@@ -761,7 +768,7 @@ def cmd_baseline_diff(args: argparse.Namespace) -> int:
         "baseline_schema_version": baseline["schema_version"],
         "baseline_mode": baseline.get("mode"),
         "signature_protection_available": (
-            baseline.get("schema_version") == 2 and baseline.get("protect_signatures") is True
+            baseline.get("schema_version") in (2, 3) and baseline.get("protect_signatures") is True
         ),
     }
     if args.json:
@@ -819,6 +826,24 @@ def _verification_preflight(
         },
     }
     return eligible, plan
+
+
+def _reject_multiline_legacy_crosshair(
+    symbols: tuple[SymbolContract, ...] | list[SymbolContract],
+) -> bool:
+    unsupported = [
+        symbol for symbol in symbols if any("\n" in clause.raw for clause in symbol.clauses)
+    ]
+    if not unsupported:
+        return False
+    for symbol in unsupported:
+        print(
+            "UNSUPPORTED multiline_contract_unsupported: CrossHair's PEP 316 parser does not "
+            f"support parenthesized multiline clauses for {symbol.symbol}; use "
+            "--backend hypothesis or structured --backend auto/all for explicit fallback results.",
+            file=sys.stderr,
+        )
+    return True
 
 
 def _cmd_verify_report(args: argparse.Namespace) -> int:
@@ -915,7 +940,9 @@ def cmd_verify(args: argparse.Namespace) -> int:
     if not plan_requested and structured:
         return _cmd_verify_report(args)
     if not plan_requested and not pure_only:
-        config = load_config(_root())
+        _, config, scan_result = _scan(args.path)
+        if _reject_multiline_legacy_crosshair(scan_result.symbols):
+            return 2
         return run_crosshair(
             _target(args.path),
             args.timeout if args.timeout is not None else config.crosshair_timeout,
@@ -946,7 +973,253 @@ def cmd_verify(args: argparse.Namespace) -> int:
         return 0
     timeout = args.timeout if args.timeout is not None else config.crosshair_timeout
     targets = [f"{root / symbol.path}:{symbol.lineno}" for symbol in eligible]
+    if _reject_multiline_legacy_crosshair(eligible):
+        return 2
     return run_crosshair(_target(args.path), timeout, targets=targets)
+
+
+def _format_error(
+    code: str,
+    message: str,
+    path: str,
+    line_length: int = 0,
+) -> dict[str, object]:
+    return FormatDiagnostic("error", code, message, path, line_length, False).to_dict()
+
+
+def _format_target_has_symlink(root: Path, target: Path) -> bool:
+    lexical_target = Path(os.path.abspath(target))
+    try:
+        relative = lexical_target.relative_to(root)
+    except ValueError:
+        return False
+    current = root
+    for part in relative.parts:
+        current = current / part
+        if current.is_symlink():
+            return True
+    return False
+
+
+def _collect_format_plans(
+    root: Path,
+    paths: list[str],
+    config: Config,
+    *,
+    line_length_override: int | None,
+    ruff_config_override: Path | None,
+) -> tuple[list[FormatFilePlan], list[dict[str, object]], bool]:
+    groups: dict[Path, dict[str, SymbolContract]] = {}
+    diagnostics: list[dict[str, object]] = []
+    fatal = False
+    seen_targets: set[Path] = set()
+
+    for value in paths:
+        raw_target = Path(value)
+        raw_target = raw_target if raw_target.is_absolute() else root / raw_target
+        try:
+            target_label = Path(os.path.abspath(raw_target)).relative_to(root).as_posix()
+        except ValueError:
+            target_label = raw_target.as_posix()
+        if _format_target_has_symlink(root, raw_target):
+            diagnostics.append(
+                _format_error(
+                    "format-symlink-unsupported",
+                    "Refusing to follow a symbolic-link formatting target.",
+                    target_label,
+                )
+            )
+            fatal = True
+            continue
+        try:
+            target = raw_target.resolve()
+        except OSError as exc:
+            diagnostics.append(_format_error("format-io-error", str(exc), target_label))
+            fatal = True
+            continue
+        if target in seen_targets:
+            continue
+        seen_targets.add(target)
+        result = discover(root, target, config)
+        if result.findings:
+            for finding in result.findings:
+                diagnostics.append(
+                    FormatDiagnostic(
+                        "error",
+                        finding.code,
+                        finding.message,
+                        target_label,
+                        0,
+                        False,
+                        finding.symbol,
+                        source_span=(
+                            finding.source_span.to_dict()
+                            if finding.source_span is not None
+                            else None
+                        ),
+                    ).to_dict()
+                )
+            fatal = True
+        for symbol in result.symbols:
+            source_path = root / symbol.path
+            groups.setdefault(source_path, {})[symbol.symbol] = symbol
+
+    plans: list[FormatFilePlan] = []
+    for source_path, symbols_by_name in sorted(groups.items(), key=lambda item: item[0].as_posix()):
+        try:
+            plans.append(
+                plan_format_file(
+                    root,
+                    source_path,
+                    tuple(symbols_by_name.values()),
+                    config,
+                    line_length_override=line_length_override,
+                    ruff_config_override=ruff_config_override,
+                )
+            )
+        except (OSError, UnicodeError, ValueError) as exc:
+            diagnostics.append(
+                _format_error(
+                    "format-io-error",
+                    str(exc),
+                    source_path.relative_to(root).as_posix(),
+                )
+            )
+            fatal = True
+    return plans, diagnostics, fatal
+
+
+def _format_findings(
+    plans: list[FormatFilePlan], initial: list[dict[str, object]]
+) -> list[dict[str, object]]:
+    return initial + [diagnostic.to_dict() for plan in plans for diagnostic in plan.diagnostics]
+
+
+def _format_exit_status(
+    mode: str,
+    plans: list[FormatFilePlan],
+    findings: list[dict[str, object]],
+    fatal: bool,
+) -> int:
+    if fatal or any(
+        finding.get("code")
+        in {
+            "format-policy-unresolved",
+            "format-symlink-unsupported",
+            "unsafe-format-rewrite",
+            "format-write-failed",
+        }
+        and finding.get("level") == "error"
+        for finding in findings
+    ):
+        return 2
+    if any(finding.get("code") == "contract-unformattable" for finding in findings):
+        return 1
+    if mode in ("check", "diff") and any(plan.changed for plan in plans):
+        return 1
+    return 0
+
+
+def cmd_format(args: argparse.Namespace) -> int:
+    root = _root()
+    config = load_config(root)
+    mode = "write" if args.write else "diff" if args.diff else "check"
+    paths = args.paths or ["."]
+    ruff_config_override = Path(args.ruff_config) if args.ruff_config else None
+    plans, initial_diagnostics, fatal = _collect_format_plans(
+        root,
+        paths,
+        config,
+        line_length_override=args.line_length,
+        ruff_config_override=ruff_config_override,
+    )
+    written_count = 0
+
+    if mode == "write" and not fatal and not any(plan.blocking for plan in plans):
+        changed_plans = [plan for plan in plans if plan.changed]
+        for plan in changed_plans:
+            try:
+                if plan.path.is_symlink() or plan.path.read_bytes() != plan.original_bytes:
+                    raise FormatSourceChangedError(
+                        f"Source changed during formatting: {plan.relative_path}"
+                    )
+            except OSError as exc:
+                initial_diagnostics.append(
+                    _format_error("format-write-failed", str(exc), plan.relative_path)
+                )
+                fatal = True
+                break
+        if not fatal:
+            for plan in changed_plans:
+                try:
+                    write_format_file(plan)
+                    written_count += 1
+                except (OSError, ValueError) as exc:
+                    initial_diagnostics.append(
+                        _format_error("format-write-failed", str(exc), plan.relative_path)
+                    )
+                    fatal = True
+                    break
+        if written_count and not fatal:
+            final_paths = [plan.relative_path for plan in plans]
+            plans, final_diagnostics, final_fatal = _collect_format_plans(
+                root,
+                final_paths,
+                config,
+                line_length_override=args.line_length,
+                ruff_config_override=ruff_config_override,
+            )
+            initial_diagnostics = final_diagnostics
+            fatal = final_fatal or any(plan.changed for plan in plans)
+            if fatal and not final_fatal:
+                initial_diagnostics.append(
+                    _format_error(
+                        "unsafe-format-rewrite",
+                        "A second formatting pass still found changes.",
+                        ", ".join(plan.relative_path for plan in plans if plan.changed),
+                    )
+                )
+
+    findings = _format_findings(plans, initial_diagnostics)
+    status = _format_exit_status(mode, plans, findings, fatal)
+    file_data: list[dict[str, object]] = []
+    for plan in plans:
+        data = plan.to_dict()
+        if mode == "diff":
+            data["diff"] = plan.unified_diff()
+        file_data.append(data)
+    data = {
+        "schema_version": 1,
+        "mode": mode,
+        "ok": status == 0,
+        "files": file_data,
+        "findings": findings,
+        "summary": {
+            "files": len(plans),
+            "changed_files": sum(plan.changed for plan in plans),
+            "written_files": written_count,
+            "finding_count": len(findings),
+        },
+    }
+    if args.json:
+        _json(data)
+    else:
+        for finding in findings:
+            print(
+                f"{str(finding['level']).upper()} {finding['code']} "
+                f"{finding['path']}: {finding['message']}"
+            )
+        if mode == "diff":
+            for plan in plans:
+                if plan.changed:
+                    print(plan.unified_diff(), end="")
+        if mode == "write":
+            print(f"Formatted {written_count} file(s)" if written_count else "No changes needed")
+        elif status == 1:
+            print(f"Formatting findings: {len(findings)}")
+        elif status == 0:
+            print("Contract formatting is clean")
+    return status
 
 
 def cmd_typecheck(args: argparse.Namespace) -> int:
@@ -958,6 +1231,7 @@ def cmd_capabilities(args: argparse.Namespace) -> int:
         "ast_discovery": True,
         "fail_closed_discovery": True,
         "pep316_contracts": True,
+        "contract_formatting": True,
         "class_invariants": True,
         "effects_metadata": True,
         "effect_inference": False,
@@ -1005,6 +1279,18 @@ def build_parser() -> argparse.ArgumentParser:
                 "--effects", action="store_true", help="select symbols with effects metadata"
             )
         p.set_defaults(func=func)
+    p = sub.add_parser("format", help="check, diff, or safely write contract formatting")
+    p.add_argument("paths", nargs="*", help="Python files or directories to format")
+    format_mode = p.add_mutually_exclusive_group()
+    format_mode.add_argument("--check", action="store_true", help="report formatting findings only")
+    format_mode.add_argument("--diff", action="store_true", help="show proposed formatting changes")
+    format_mode.add_argument(
+        "--write", action="store_true", help="atomically write safe formatting changes"
+    )
+    p.add_argument("--line-length", type=_positive_int, help="explicit contract line-length limit")
+    p.add_argument("--ruff-config", help="explicit Ruff configuration path")
+    p.add_argument("--json", action="store_true")
+    p.set_defaults(func=cmd_format)
     p = sub.add_parser("view", help="show a human-readable terminal dashboard")
     p.add_argument("path", nargs="?", default=".")
     p.add_argument("--width", type=int)

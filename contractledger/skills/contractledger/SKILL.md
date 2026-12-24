@@ -18,6 +18,8 @@ Use ContractLedger before and after modifying contracted Python behavior. Treat 
 5. Use `contractledger scan --summary --json` for a bounded overview. Use `scan PATH --public`, `--behavior`, or `--effects` to filter; combine filters for an intersection.
 6. Inspect the declaration with `contractledger inspect SYMBOL --json`. In names mode, use `PATH:QUALNAME`; in exports mode, an exported identity such as `pkg.api:make` also works. Use `--signature` for canonical callable signature data or `--exports` to see export identities.
 7. Review its preconditions, postconditions, invariants, raises declarations, effects, and signature.
+8. Discover effective Ruff lint and formatter settings for each source file, using explicit config selection where repository hooks require it, and locate the project's local and CI quality gates.
+9. Include indentation and clause prefixes in physical line-length checks. Use documented multiline contract syntax only after verifying installed ContractLedger and backend support.
 
 ## While editing
 
@@ -25,16 +27,18 @@ Use ContractLedger before and after modifying contracted Python behavior. Treat 
 - Do not weaken, remove, or rewrite a contract merely to make verification pass.
 - If requested behavior conflicts with an approved contract, report the conflict and request a decision.
 - `Effects:` is declaration metadata. ContractLedger validates names and reports only limited, direct AST purity contradictions; it does not infer a complete effect set or enforce runtime effects.
+- Include indentation and clause prefixes in physical line-length limits. Never weaken a contract or change lint/format policy to hide a violation. Use documented multiline syntax only when installed parser and backend versions support it.
 
 ## After editing
 
-1. Run `contractledger check PATH --json`.
-2. In managed mode, inspect any findings. If source discovery and contract validation are clean, run `contractledger baseline sync --json`; no user baseline approval prompt is needed.
-3. Run `contractledger check PATH --json` again and `contractledger baseline diff --json`. Require a clean check and `clean: true`.
-4. In manual mode, preserve the existing explicit approval workflow. Do not accept a changed baseline without user review and approval.
-5. Run `contractledger typecheck PATH` when BasedPyright is installed.
-6. Before symbolic analysis, use `contractledger verify PATH --plan --json` to inspect eligible, skipped, and clause-less declarations without executing targets. Use `--pure-only` when limiting CrossHair to declarations explicitly marked pure. That metadata is a selection hint, not proof; run CrossHair only on trusted targets when appropriate.
-7. Treat a CrossHair counterexample as actionable evidence. Do not describe the absence of a counterexample as proof.
+1. When available, run `contractledger format --check PATH`.
+2. Run `ruff check .`, `ruff format --check .`, and `pre-commit run --all-files`.
+3. Run `contractledger check PATH --json`. In managed mode, inspect findings and sync only after clean source discovery and contract validation. Run the check again and require `clean: true` from `contractledger baseline diff --json`. In manual mode, preserve explicit baseline review and approval; never accept automatically.
+4. Run configured type checks, such as `contractledger typecheck PATH`, when installed.
+5. Run the project's tests.
+6. Plan verification with `contractledger verify PATH --plan --json`; run configured backends only on trusted targets and report unsupported or unavailable results accurately.
+7. If any hook changes files, inspect the diff and rerun affected checks until stable.
+8. Report missing tools, unresolved violations, backend limitations, and failing required gates. Do not claim completion with required gates failing.
 
 ## Baseline policies
 

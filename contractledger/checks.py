@@ -156,7 +156,9 @@ def validate(
     config: Config,
     exports: tuple[ExportContract, ...] = (),
 ) -> list[Finding]:
-    """post[]: all(finding.level in ("error", "warning") and bool(finding.code) for finding in __return__)
+    """post[]: (
+        all(finding.level in ("error", "warning") and bool(finding.code) for finding in __return__)
+    )
 
     Effects:
     pure"""  # noqa: E501
@@ -192,6 +194,7 @@ def validate(
                         "empty-clause",
                         symbol.symbol,
                         f"{clause.kind} has no expression",
+                        source_span=clause.source_span,
                     )
                 )
                 continue
@@ -204,6 +207,7 @@ def validate(
                         "invalid-expression",
                         symbol.symbol,
                         f"{clause.raw!r}: {exc.msg}",
+                        source_span=clause.source_span,
                     )
                 )
             else:

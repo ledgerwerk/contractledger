@@ -1,3 +1,4 @@
+import ast
 import io
 import json
 import tempfile
@@ -46,6 +47,222 @@ class ContractTests(unittest.TestCase):
         """)
         self.assertEqual([c.kind for c in clauses], ["pre", "post[]"])
         self.assertEqual(effects, ("pure",))
+
+    def test_parenthesized_multiline_clause_kinds_preserve_order_and_capture_names(self):
+        clauses, effects = parse_docstring(
+            """
+            pre: (
+                value > 0
+            )
+            post: (
+                __return__ > value
+            )
+            post[value, count]: (
+                __return__ >= value
+            )
+            inv: (
+                self.value >= 0
+            )
+            raises: ValueError
+            Effects:
+                pure
+            """
+        )
+
+        self.assertEqual(
+            [clause.kind for clause in clauses],
+            ["pre", "post", "post[value, count]", "inv", "raises"],
+        )
+        self.assertEqual(clauses[2].expression, "(\n    __return__ >= value\n)")
+        self.assertEqual(clauses[2].raw, "post[value, count]: (\n    __return__ >= value\n)")
+        self.assertEqual(effects, ("pure",))
+
+    def test_multiline_parser_ignores_delimiters_in_strings_and_comments(self):
+        clauses, _ = parse_docstring(
+            """
+            post[]: (
+                __return__ == "closing ) bracket ]"
+                # This comment contains } and )
+                and "# not a comment" in __return__
+                and __return__ == '''one
+                Effects:
+                two'''
+            )
+            """
+        )
+
+        self.assertEqual(len(clauses), 1)
+        self.assertEqual(clauses[0].kind, "post[]")
+        ast.parse(clauses[0].expression, mode="eval")
+
+    def test_multiline_comprehension_and_clause_boundary_recovery(self):
+        clauses, effects = parse_docstring(
+            """
+            pre: (
+                all(
+                    item > 0
+                    for item in values
+                )
+            )
+            post: (
+                __return__ > 0
+            )
+            Effects:
+                pure
+            """
+        )
+
+        self.assertEqual([clause.kind for clause in clauses], ["pre", "post"])
+        ast.parse(clauses[0].expression, mode="eval")
+        self.assertEqual(effects, ("pure",))
+
+        malformed, _ = parse_docstring(
+            """
+            pre: (
+                value > 0
+            post: (
+                __return__ > value
+            )
+            """
+        )
+        self.assertEqual([clause.kind for clause in malformed], ["pre", "post"])
+        self.assertEqual(malformed[0].expression, "(\n    value > 0")
+
+    def test_multiline_discovery_preserves_function_and_class_scope(self):
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td)
+            (root / "module.py").write_text(
+                '''
+def valid(value: int) -> int:
+    """
+    pre: (
+        value > 0
+    )
+    post: (
+        __return__ >= value
+    )
+    post[value]: (
+        __return__ == value
+    )
+    """
+    return value
+
+class Ledger:
+    """inv: (
+        self.balance >= 0
+    )"""
+    balance: int
+''',
+                encoding="utf-8",
+            )
+            symbols = {symbol.qualname: symbol for symbol in discover(root, root, CONFIG).symbols}
+
+        self.assertEqual(
+            [clause.kind for clause in symbols["valid"].clauses],
+            ["pre", "post", "post[value]"],
+        )
+        self.assertEqual(
+            [clause.kind for clause in symbols["Ledger"].clauses],
+            ["inv"],
+        )
+        self.assertEqual(validate(list(symbols.values()), CONFIG), [])
+
+    def test_source_spans_map_raw_docstrings_with_crlf_and_unicode(self):
+        source = (
+            "class Ledger:\n"
+            "    def update(self, value: int) -> int:\n"
+            '        r"""\n'
+            "        post: (\n"
+            '            __return__ == "é")\n'
+            "        Effects:\n"
+            "            pure\n"
+            '        """\n'
+            "        return value\n"
+        )
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td)
+            path = root / "module.py"
+            path.write_bytes(source.replace("\n", "\r\n").encode("utf-8"))
+            discover(root, root, CONFIG)
+            symbols = {symbol.qualname: symbol for symbol in discover(root, root, CONFIG).symbols}
+
+        clause = symbols["Ledger.update"].clauses[0]
+        self.assertEqual(
+            clause.docstring_span.to_dict(),
+            {"start_line": 1, "start_column": 0, "end_line": 2, "end_column": 22},
+        )
+        self.assertEqual(
+            clause.source_span.to_dict(),
+            {
+                "start_line": 4,
+                "start_column": 8,
+                "end_line": 5,
+                "end_column": len(source.splitlines()[4]),
+            },
+        )
+        effects_span = symbols["Ledger.update"].effects_span
+        self.assertIsNotNone(effects_span)
+        self.assertEqual(
+            effects_span.to_dict(),
+            {"start_line": 7, "start_column": 12, "end_line": 7, "end_column": 16},
+        )
+        self.assertEqual(symbols["Ledger.update"].to_dict()["effects_span"], effects_span.to_dict())
+        self.assertEqual(
+            symbols["Ledger.update"].to_dict()["clauses"][0]["source_span"],
+            clause.source_span.to_dict(),
+        )
+
+    def test_source_spans_are_unavailable_for_escaped_or_adjacent_literals(self):
+        source = (
+            "def escaped(value: int) -> int:\n"
+            '    """post: (\\n    __return__ >= value\\n)"""\n'
+            "    return value\n"
+            "\n"
+            "def adjacent(value: int) -> int:\n"
+            "    (\n"
+            '        """post: (\n"""\n'
+            '        """\n'
+            "            __return__ >= value\n"
+            "        )\n"
+            '        """\n'
+            "    )\n"
+            "    return value\n"
+        )
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td)
+            (root / "module.py").write_text(source, encoding="utf-8")
+            symbols = {symbol.qualname: symbol for symbol in discover(root, root, CONFIG).symbols}
+
+        for name in ("escaped", "adjacent"):
+            clause = symbols[name].clauses[0]
+            self.assertIsNotNone(clause.docstring_span)
+            self.assertIsNone(clause.source_span)
+
+    def test_invalid_multiline_finding_reports_original_clause_span(self):
+        source = (
+            "def broken(value: int) -> int:\n"
+            '    """\n'
+            "    pre: (\n"
+            "        value >\n"
+            "    post: (\n"
+            "        __return__ >= value\n"
+            "    )\n"
+            '    """\n'
+            "    return value\n"
+        )
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td)
+            (root / "module.py").write_text(source, encoding="utf-8")
+            symbols = list(discover(root, root, CONFIG).symbols)
+            findings = validate(symbols, CONFIG)
+
+        invalid = next(finding for finding in findings if finding.code == "invalid-expression")
+        self.assertEqual(invalid.source_span.start_line, 3)
+        self.assertEqual(invalid.source_span.start_column, 4)
+        self.assertEqual(invalid.source_span.end_line, 4)
+        self.assertEqual([clause.kind for clause in symbols[0].clauses], ["pre", "post"])
+        self.assertEqual(symbols[0].clauses[1].source_span.start_line, 5)
+        self.assertEqual(invalid.to_dict()["source_span"], invalid.source_span.to_dict())
 
     def test_clause_to_dict_preserves_kind(self):
         clause = Clause(kind="post[]", expression="True", raw="post[]: True")

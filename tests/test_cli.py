@@ -199,6 +199,7 @@ def plain() -> None:
         self.assertFalse(first["before"]["present"])
         self.assertEqual(first["before"]["added"], ["module.py:first"])
         self.assertTrue(first["after"]["present"])
+        self.assertEqual(first["after"]["schema_version"], 3)
         self.assertTrue(first["after"]["clean"])
         self.assertEqual(first["baseline_path"], ".ledger/contractledger/baseline.json")
         self.assertEqual(clean_status, 0)
@@ -446,14 +447,14 @@ crosshair_timeout = 10
 
         self.assertEqual(diff_status, 1)
         self.assertEqual(diff_data["changed"], ["b.py:second"])
-        self.assertEqual(diff_data["baseline_schema_version"], 2)
+        self.assertEqual(diff_data["baseline_schema_version"], 3)
         self.assertFalse(diff_data["signature_protection_available"])
         self.assertEqual(status_status, 0)
         self.assertEqual(status_data["target"], "a.py")
         self.assertEqual(status_data["baseline_scope"], "repository")
         self.assertEqual(status_data["baseline_mode"], "managed")
         self.assertEqual(status_data["baseline"]["changed"], ["b.py:second"])
-        self.assertEqual(status_data["baseline"]["schema_version"], 2)
+        self.assertEqual(status_data["baseline"]["schema_version"], 3)
         self.assertFalse(status_data["baseline"]["signature_protection_available"])
         self.assertEqual(status_data["public_contracted"], 1)
         self.assertEqual(status_data["public_symbols"], 1)
@@ -594,6 +595,7 @@ def behavior_contract() -> None:
         self.assertTrue(data["capabilities"]["class_invariants"])
         self.assertEqual(data["capabilities"]["baseline_scope"], "repository")
         self.assertTrue(data["capabilities"]["terminal_dashboard"])
+        self.assertTrue(data["capabilities"]["contract_formatting"])
         self.assertTrue(data["capabilities"]["managed_baseline"])
         self.assertEqual(data["capabilities"]["hypothesis"], "external_optional")
 
@@ -722,7 +724,9 @@ class VerifyTimeoutParserTests(unittest.TestCase):
             root = Path(td)
             (root / "module.py").write_text(
                 '''def pure_contract() -> int:
-    """post[]: __return__ >= 0
+    """post[]: (
+        __return__ >= 0
+    )
 
     Effects:
         pure"""
@@ -756,6 +760,35 @@ def plain() -> None:
             {"non-pure-effects", "effects-not-declared"},
         )
         self.assertEqual(data["clause_less"][0]["symbol"], "module.py:plain")
+
+    def test_legacy_crosshair_reports_multiline_contract_as_unsupported(self):
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td)
+            (root / "module.py").write_text(
+                "def pure_contract(value: int) -> int:\n"
+                '    """\n'
+                "    post: (\n"
+                "        __return__ >= value\n"
+                "    )\n"
+                "    Effects:\n"
+                "        pure\n"
+                '    """\n'
+                "    return value + 1\n",
+                encoding="utf-8",
+            )
+            stderr = io.StringIO()
+            with (
+                patch("contractledger.cli._root", return_value=root),
+                patch("contractledger.cli.run_crosshair") as run_crosshair,
+                redirect_stderr(stderr),
+            ):
+                status = cmd_verify(
+                    SimpleNamespace(path="module.py", timeout=1, pure_only=False, plan=False)
+                )
+
+        self.assertEqual(status, 2)
+        self.assertIn("multiline_contract_unsupported", stderr.getvalue())
+        run_crosshair.assert_not_called()
 
     def test_pure_only_execution_passes_only_explicitly_pure_targets(self):
         with tempfile.TemporaryDirectory() as td:

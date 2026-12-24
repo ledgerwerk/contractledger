@@ -17,6 +17,7 @@ BaselineMode = Literal["manual", "managed"]
 PublicMode = Literal["names", "exports"]
 EffectsMode = Literal["strict", "warn"]
 EffectsVocabulary = Literal["standard"]
+FormatLineLength = int | Literal["auto"]
 
 DEFAULT_CONFIG = """\
 schema_version = 1
@@ -47,6 +48,10 @@ allow = []
 [baseline]
 mode = "manual"
 
+[formatting]
+line_length = "auto"
+strict = false
+
 [verification]
 crosshair_timeout = 10
 """
@@ -54,7 +59,12 @@ crosshair_timeout = 10
 
 @dataclass(frozen=True)
 class Config:
-    """inv: self.crosshair_timeout > 0 and self.baseline_mode in ("manual", "managed") and self.public_mode in ("names", "exports") and self.effects_mode in ("strict", "warn") and self.effects_vocabulary == "standard" and (self.public_mode != "exports" or bool(self.public_modules))
+    """inv: (
+        self.crosshair_timeout > 0 and self.baseline_mode in ("manual", "managed") and
+        self.public_mode in ("names", "exports") and self.effects_mode in ("strict", "warn") and
+        self.effects_vocabulary == "standard" and (self.public_mode != "exports" or
+        bool(self.public_modules))
+    )
 
     Effects:
     pure"""  # noqa: E501
@@ -72,6 +82,10 @@ class Config:
     effects_mode: EffectsMode = "warn"
     effects_vocabulary: EffectsVocabulary = "standard"
     effects_allow: tuple[str, ...] = ()
+
+    format_line_length: FormatLineLength = "auto"
+    format_strict: bool = False
+    ruff_config_path: str | None = None
 
 
 class ConfigError(ValueError):
@@ -116,8 +130,31 @@ def _effect_settings(
     return mode, "standard", tuple(allow)
 
 
+def _formatting_settings(
+    formatting: dict[str, Any],
+) -> tuple[FormatLineLength, bool, str | None]:
+    line_length_value: object = formatting.get("line_length", "auto")
+    strict_value: object = formatting.get("strict", False)
+    ruff_config_value: object = formatting.get("ruff_config")
+    if line_length_value != "auto" and (
+        type(line_length_value) is not int or line_length_value <= 0
+    ):
+        raise ConfigError("formatting.line_length must be 'auto' or a positive integer")
+    if not isinstance(strict_value, bool):
+        raise ConfigError("formatting.strict must be a boolean")
+    if ruff_config_value is not None and (
+        not isinstance(ruff_config_value, str) or not ruff_config_value.strip()
+    ):
+        raise ConfigError("formatting.ruff_config must be a non-empty path string")
+    return cast(FormatLineLength, line_length_value), strict_value, ruff_config_value
+
+
 def load_config(root: Path) -> Config:
-    """post[]: __return__.crosshair_timeout > 0 and __return__.public_mode in ("names", "exports") and __return__.baseline_mode in ("manual", "managed") and (__return__.public_mode != "exports" or bool(__return__.public_modules))
+    """post[]: (
+        __return__.crosshair_timeout > 0 and __return__.public_mode in ("names", "exports") and
+        __return__.baseline_mode in ("manual", "managed") and (__return__.public_mode != "exports"
+        or bool(__return__.public_modules))
+    )
 
     Effects:
     filesystem-read"""  # noqa: E501
@@ -155,12 +192,14 @@ def load_config(root: Path) -> Config:
     verification_value: object = raw.get("verification", {})
     baseline_value: object = cast(object, raw.get("baseline", {}))
     effects_value: object = raw.get("effects", {})
+    formatting_value: object = raw.get("formatting", {})
     for name, section in (
         ("analysis", analysis_value),
         ("contracts", contracts_value),
         ("baseline", baseline_value),
         ("effects", effects_value),
         ("verification", verification_value),
+        ("formatting", formatting_value),
     ):
         if not isinstance(section, dict):
             raise ConfigError(f"[{name}] must be a TOML table")
@@ -169,7 +208,9 @@ def load_config(root: Path) -> Config:
     verification = cast(dict[str, Any], verification_value)
     baseline = cast(dict[str, Any], baseline_value)
     effects = cast(dict[str, Any], effects_value)
+    formatting = cast(dict[str, Any], formatting_value)
     effects_mode, effects_vocabulary, effects_allow = _effect_settings(effects)
+    format_line_length, format_strict, ruff_config_path = _formatting_settings(formatting)
 
     include_value: object = analysis.get("include", [])
     exclude_value: object = analysis.get("exclude", [])
@@ -234,4 +275,7 @@ def load_config(root: Path) -> Config:
         effects_mode=effects_mode,
         effects_vocabulary=effects_vocabulary,
         effects_allow=effects_allow,
+        format_line_length=format_line_length,
+        format_strict=format_strict,
+        ruff_config_path=ruff_config_path,
     )

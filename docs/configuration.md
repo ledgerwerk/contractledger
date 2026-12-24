@@ -28,6 +28,10 @@ mode = "warn"
 vocabulary = "standard"
 allow = []
 
+[formatting]
+line_length = "auto"
+strict = false
+
 [verification]
 crosshair_timeout = 10
 ```
@@ -54,11 +58,17 @@ A list of module patterns used only when `public_mode = "exports"`. Patterns are
 
 ## `contracts.protect_signatures`
 
-A boolean controlling whether public callable signatures are stored and checked in schema-2 baselines. It defaults to false in names mode and true in exports mode. Schema-1 baselines do not claim signature protection.
+A boolean controlling whether public callable signatures are stored and checked in schema-2 and schema-3 baselines. It defaults to false in names mode and true in exports mode. Schema-1 baselines do not claim signature protection.
 
 ## `[effects]`
 
 `mode` is `warn` (default) or `strict`. Unknown and noncanonical effect names warn or fail validation accordingly. `vocabulary` currently accepts `standard`; `allow` is a list of project-specific kebab-case additions. This validates declared names, not runtime behavior. Direct AST purity checks are conservative and incomplete.
+
+## `[formatting]`
+
+`line_length` accepts `"auto"` or a positive integer. With `"auto"`, ContractLedger asks Ruff for effective per-file settings, including nested configuration. A positive integer adds a limit; the stricter Ruff formatter, E501, or ContractLedger value wins. Use `ruff_config` to name a repository-relative Ruff config when automatic discovery does not match the repository's lint hook. The `--line-length` and `--ruff-config` command options provide per-run overrides.
+
+`strict` controls what happens when Ruff settings cannot be queried or parsed. The package default is `false`: an explicit integer can be used as an unverified limit, or ContractLedger reports the unverified policy and uses an 88-character fallback. With `strict = true`, unresolved policy is an error and formatting writes are refused. The ContractLedger repository enables strict mode.
 
 ## Disposable scan cache
 

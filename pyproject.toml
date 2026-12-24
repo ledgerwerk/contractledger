@@ -33,7 +33,7 @@ verification = [
 ]
 dev = [
   "pytest>=8",
-  "ruff>=0.14",
+  "ruff==0.17.6",
 ]
 
 docs = [
@@ -68,15 +68,6 @@ contractledger = [
 version_file = "contractledger/_version.py"
 fallback_version = "0.0.0"
 
-[tool.ruff]
-target-version = "py310"
-exclude = ["setup/*", "notebooks/*"]
-line-length = 100
-
-[tool.ruff.lint]
-select = ["E", "F", "I", "UP", "B"]
-extend-select = ["C90", "E501"]
-
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 addopts = "-q"
@@ -86,23 +77,8 @@ typeCheckingMode = "strict"
 include = ["contractledger"]
 exclude = ["contractledger/_version.py"]
 
-[tool.ruff.lint.mccabe]
-max-complexity = 20
-
-[tool.ruff.lint.per-file-ignores]
-"__init__.py" = ["F401", "F403", "I001"]
-"tests/conftest.py" = ["E402"]
-"__manifest__.py" = ["B018"]
-
-[tool.ruff.lint.isort]
-section-order = ["future", "standard-library", "third-party", "first-party", "local-folder"]
-
-
 [project.urls]
 Homepage = "https://github.com/ledgerwerk/contractledger"
 Changelog = "https://github.com/ledgerwerk/contractledger/blob/main/docs/changelog.md"
 Repository = "https://github.com/ledgerwerk/contractledger"
 Issues = "https://github.com/ledgerwerk/contractledger/issues"
-
-[tool.ruff.format]
-exclude = ["setup/*", "notebooks/*"]

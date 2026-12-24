@@ -19,6 +19,7 @@ Review declarations before running `contractledger baseline accept`.
 
 - [Getting started](getting-started.md)
 - [Contract language](contracts.md)
+- [Contract formatting](formatting.md)
 - [CLI reference](cli.md)
 - [Machine interface](machine-interface.md)
 - [Approved baselines](baselines.md)
@@ -32,6 +33,7 @@ Review declarations before running `contractledger baseline accept`.
 
 getting-started
 contracts
+formatting
 configuration
 cli
 baselines

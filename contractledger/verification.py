@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import ast
 import importlib.util
 import time
 from collections import Counter, defaultdict
@@ -83,6 +84,31 @@ def condition_inventory(source: Path, symbol: SymbolContract) -> list[dict[str, 
     return conditions
 
 
+def _has_multiline_class_invariant(root: Path, symbol: SymbolContract) -> bool:
+    if symbol.kind not in ("function", "async_function") or "." not in symbol.qualname:
+        return False
+
+    from .contracts import parse_docstring
+
+    source_path = root / symbol.path
+    tree = ast.parse(source_path.read_text(encoding="utf-8"), filename=str(source_path))
+
+    def visit(body: list[ast.stmt], scope: tuple[str, ...]) -> bool:
+        for node in body:
+            if not isinstance(node, (ast.ClassDef, ast.FunctionDef, ast.AsyncFunctionDef)):
+                continue
+            qualified_name = ".".join((*scope, node.name))
+            if isinstance(node, ast.ClassDef) and symbol.qualname.startswith(f"{qualified_name}."):
+                clauses, _ = parse_docstring(ast.get_docstring(node, clean=False))
+                if any(clause.kind == "inv" and "\n" in clause.raw for clause in clauses):
+                    return True
+            if visit(node.body, (*scope, node.name)):
+                return True
+        return False
+
+    return visit(tree.body, ())
+
+
 def target_conditions_by_line(conditions: list[dict[str, Any]]) -> dict[int, list[dict[str, Any]]]:
     by_line: dict[int, list[dict[str, Any]]] = defaultdict(list)
     for condition in conditions:
@@ -118,7 +144,7 @@ class CrossHairBackend:
         min_valid_examples: int,
         strategy_modules: tuple[str, ...],
     ) -> dict[str, Any]:
-        del root, symbol, min_valid_examples, strategy_modules
+        del min_valid_examples, strategy_modules
         if importlib.util.find_spec("crosshair") is None:
             for condition in conditions:
                 if not condition["required"]:
@@ -140,6 +166,32 @@ class CrossHairBackend:
                 "conditions": conditions,
             }
 
+        if any("\n" in clause.raw for clause in symbol.clauses) or _has_multiline_class_invariant(
+            root, symbol
+        ):
+            message = (
+                "CrossHair's PEP 316 parser does not support parenthesized multiline "
+                "ContractLedger clauses."
+            )
+            for condition in conditions:
+                if not condition["required"]:
+                    continue
+                condition["status"] = "unsupported"
+                condition["attempts"].append(
+                    {
+                        "backend": self.name,
+                        "status": "unsupported",
+                        "diagnostic_code": "multiline_contract_unsupported",
+                        "message": message,
+                    }
+                )
+            return {
+                "backend": self.name,
+                "status": "unsupported",
+                "diagnostic_code": "multiline_contract_unsupported",
+                "message": message,
+                "conditions": conditions,
+            }
         from .runners import run_crosshair_target
 
         return run_crosshair_target(

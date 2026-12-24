@@ -18,7 +18,7 @@ Baseline acceptance and `baseline diff` always cover the repository. A path-scop
 
 ## Stored data
 
-The file `.ledger/contractledger/baseline.json` uses schema version 2:
+Schema-2 baselines use this record shape. New snapshots written by `baseline accept` or `baseline sync` use schema 3:
 
 ```json
 {
@@ -46,11 +46,17 @@ Each record is keyed by its public identity. In export mode that identity is the
 
 Do not hand-edit this file. ContractLedger checks each fingerprint against its stored payload and fails closed on malformed or inconsistent data.
 
-## Schema-1 compatibility and migration
+## Schema-3 behavior identity
 
-Schema-1 baselines remain readable and can still be compared. They contain no signature or export-identity guarantees, so ContractLedger does not silently assign those protections during migration. `baseline diff` reports the compatibility comparison without rewriting the file.
+Schema 3 fingerprints each behavior clause's canonical Python expression AST with source locations omitted. Formatting whitespace and redundant outer parentheses therefore do not change expression identity. This is structural identity, not general logical equivalence: operand order, literal values, and expression structure remain significant. Clause kinds and ordering, signatures, exports, and effects remain separate baseline data.
 
-To write schema 2, use `baseline accept` in manual mode only after a human has reviewed and approved the contract surface. In managed mode, `baseline sync --json` writes the current schema-2 snapshot after successful validation. Both paths remain repository-wide. Check `protect_signatures` and the selected public mode before treating the new snapshot as an approval.
+The formatter never reads or writes baseline files. A cosmetic rewrite can still appear as behavior drift when compared with a schema-1 or schema-2 baseline, because those schemas retain their historical raw-expression identity. Review and handle that drift through the existing explicit approval or managed synchronization lifecycle, never as an automatic formatting side effect.
+
+## Schema-1 and schema-2 compatibility and migration
+
+Schema-1 and schema-2 baselines remain readable and are compared using their historical identity rules. Schema 1 has no signature or export-identity guarantees; schema 2 retains its stored public-surface and signature settings. Neither schema is silently reinterpreted or rewritten. `baseline diff` reports compatibility and drift without changing the file.
+
+To write schema 3 in manual mode, use `baseline accept` only after a human has reviewed and approved the complete contract surface. In managed mode, `baseline sync --json` writes the current schema-3 snapshot after successful validation under repository policy. Both paths remain repository-wide. Check `protect_signatures` and the selected public mode before treating a new snapshot as an approval.
 
 ## Integrity and trust
 

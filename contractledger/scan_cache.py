@@ -9,11 +9,11 @@ from typing import cast
 from .config import Config
 from .effects import PurityFacts
 from .exports import ImportTarget, ModuleExports
-from .model import Clause, SymbolContract
+from .model import Clause, SymbolContract, _SourceSpan  # pyright: ignore[reportPrivateUsage]
 from .signatures import CallableKind, CallableSignature, ParameterKind, SignatureParameter
 
 CACHE_SCHEMA_VERSION = 1
-PARSER_SCHEMA_VERSION = 1
+PARSER_SCHEMA_VERSION = 3
 CACHE_PATH = Path(".ledger/contractledger-cache/scan-cache.json")
 
 
@@ -48,6 +48,18 @@ def _integer(data: dict[str, object], key: str) -> int:
     if type(value) is not int:
         raise ValueError(f"cached {key} must be an integer")
     return value
+
+
+def _span(value: object) -> _SourceSpan | None:
+    if value is None:
+        return None
+    data = _mapping(value)
+    return _SourceSpan(
+        start_line=_integer(data, "start_line"),
+        start_column=_integer(data, "start_column"),
+        end_line=_integer(data, "end_line"),
+        end_column=_integer(data, "end_column"),
+    )
 
 
 def _boolean(data: dict[str, object], key: str) -> bool:
@@ -113,6 +125,8 @@ def _symbol(value: object) -> SymbolContract:
             kind=_string(clause, "kind"),
             expression=_string(clause, "expression"),
             raw=_string(clause, "raw"),
+            docstring_span=_span(clause.get("docstring_span")),
+            source_span=_span(clause.get("source_span")),
         )
         for clause in (_mapping(item) for item in cast(list[object], raw_clauses))
     )
@@ -133,6 +147,7 @@ def _symbol(value: object) -> SymbolContract:
         purity_facts=_purity_facts(data.get("purity_facts")),
         docstring_present=_boolean(data, "docstring_present"),
         source_hash=_string(data, "source_hash"),
+        effects_span=_span(data.get("effects_span")),
     )
 
 

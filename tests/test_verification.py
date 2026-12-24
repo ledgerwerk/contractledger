@@ -10,9 +10,9 @@ from types import SimpleNamespace
 from unittest.mock import patch
 
 from contractledger.hypothesis_backend import HypothesisBackend
-from contractledger.model import Clause
+from contractledger.model import Clause, SymbolContract
 from contractledger.runners import run_crosshair_target
-from contractledger.verification import condition_inventory, verify_symbols
+from contractledger.verification import CrossHairBackend, condition_inventory, verify_symbols
 
 
 class FakeProcess:
@@ -137,6 +137,125 @@ class VerificationRunnerTests(unittest.TestCase):
 
         self.assertEqual([item["id"] for item in conditions], ["pre:0", "post:0", "post:1"])
         self.assertEqual([item["source"]["line"] for item in conditions], [3, 4, 5])
+
+    def test_inventory_uses_multiline_clause_headers_for_stable_source_lines(self):
+        with tempfile.TemporaryDirectory() as temporary_directory:
+            source = Path(temporary_directory) / "module.py"
+            source.write_text(
+                "def f(value: int) -> int:\n"
+                '    """\n'
+                "    post: (\n"
+                "        __return__ >= value\n"
+                "    )\n"
+                '    """\n'
+                "    return value\n",
+                encoding="utf-8",
+            )
+            symbol = SimpleNamespace(
+                lineno=1,
+                end_lineno=7,
+                path="module.py",
+                clauses=(
+                    Clause(
+                        "post",
+                        "(\n    __return__ >= value\n)",
+                        "post: (\n    __return__ >= value\n)",
+                    ),
+                ),
+            )
+            conditions = condition_inventory(source, symbol)
+
+        self.assertEqual(conditions[0]["id"], "post:0")
+        self.assertEqual(conditions[0]["source"]["line"], 3)
+
+    def test_structured_crosshair_reports_multiline_contract_as_unsupported(self):
+        symbol = SimpleNamespace(
+            clauses=(Clause("post", "(\n    True\n)", "post: (\n    True\n)"),)
+        )
+        condition = {"required": True, "status": "inconclusive", "attempts": []}
+        with (
+            patch("contractledger.verification.importlib.util.find_spec", return_value=object()),
+            patch("contractledger.runners.run_crosshair_target") as run_crosshair_target,
+        ):
+            report = CrossHairBackend().verify_target(
+                "module.py:1",
+                Path("."),
+                symbol,
+                [condition],
+                1,
+                1.0,
+                20,
+                (),
+            )
+
+        self.assertEqual(report["status"], "unsupported")
+        self.assertEqual(report["diagnostic_code"], "multiline_contract_unsupported")
+        self.assertEqual(condition["status"], "unsupported")
+        self.assertEqual(
+            condition["attempts"][0]["diagnostic_code"], "multiline_contract_unsupported"
+        )
+        run_crosshair_target.assert_not_called()
+
+    def test_multiline_class_invariant_marks_method_crosshair_unsupported(self):
+        with tempfile.TemporaryDirectory() as temporary_directory:
+            root = Path(temporary_directory)
+            source_path = root / "module.py"
+            source_path.write_text(
+                "\n".join(
+                    [
+                        "class Example:",
+                        '    """inv: (',
+                        "        self.value >= 0",
+                        '    )"""',
+                        "    def to_dict(self):",
+                        '        """post[]: __return__ == self.value"""',
+                        "        return self.value",
+                    ]
+                )
+                + "\n",
+                encoding="utf-8",
+            )
+            symbol = SymbolContract(
+                symbol="module.py:Example.to_dict",
+                path="module.py",
+                qualname="Example.to_dict",
+                lineno=5,
+                end_lineno=7,
+                kind="function",
+                is_public=True,
+                parameters=("self",),
+                annotated_parameters=(),
+                return_annotated=False,
+                clauses=(
+                    Clause(
+                        "post[]",
+                        "__return__ == self.value",
+                        "post[]: __return__ == self.value",
+                    ),
+                ),
+            )
+            condition = {"required": True, "status": "inconclusive", "attempts": []}
+            with (
+                patch(
+                    "contractledger.verification.importlib.util.find_spec", return_value=object()
+                ),
+                patch("contractledger.runners.run_crosshair_target") as run_crosshair_target,
+            ):
+                report = CrossHairBackend().verify_target(
+                    f"{source_path}:5",
+                    root,
+                    symbol,
+                    [condition],
+                    1,
+                    1.0,
+                    20,
+                    (),
+                )
+
+        self.assertEqual(report["status"], "unsupported")
+        self.assertEqual(report["diagnostic_code"], "multiline_contract_unsupported")
+        self.assertEqual(condition["status"], "unsupported")
+        run_crosshair_target.assert_not_called()
 
     def test_counterexample_is_attributed_to_condition_not_exit_code(self):
         condition = {
@@ -386,6 +505,81 @@ class VerificationRunnerTests(unittest.TestCase):
 
 @unittest.skipUnless(importlib.util.find_spec("hypothesis") is not None, "Hypothesis is optional")
 class HypothesisBackendTests(unittest.TestCase):
+    @unittest.skipUnless(importlib.util.find_spec("crosshair") is not None, "CrossHair is optional")
+    def test_multiline_contracts_keep_condition_identity_through_auto_and_all_backends(self):
+        source_text = (
+            "def f(value: int) -> int:\n"
+            '    """\n'
+            "    post: (\n"
+            "        __return__ == value + 1\n"
+            "    )\n"
+            "    post: (\n"
+            "        __return__ > value\n"
+            "    )\n"
+            "    Effects:\n"
+            "        pure\n"
+            '    """\n'
+            "    return value + 1\n"
+        )
+        with tempfile.TemporaryDirectory() as temporary_directory:
+            root = Path(temporary_directory)
+            (root / "module.py").write_text(source_text, encoding="utf-8")
+            symbol = SimpleNamespace(
+                symbol="module.py:f",
+                path="module.py",
+                qualname="f",
+                kind="function",
+                lineno=1,
+                end_lineno=len(source_text.splitlines()),
+                clauses=(
+                    Clause(
+                        "post",
+                        "(\n    __return__ == value + 1\n)",
+                        "post: (\n    __return__ == value + 1\n)",
+                    ),
+                    Clause(
+                        "post",
+                        "(\n    __return__ > value\n)",
+                        "post: (\n    __return__ > value\n)",
+                    ),
+                ),
+                effects=("pure",),
+                purity_facts=None,
+                signature=None,
+            )
+            for selection in ("auto", "all"):
+                report, status = verify_symbols(
+                    root,
+                    [symbol],
+                    target_label="module.py",
+                    backend_names=("crosshair", "hypothesis"),
+                    selection=selection,
+                    timeout=1,
+                    total_timeout=15,
+                    policy="tested",
+                    min_valid_examples=20,
+                    backends={
+                        "crosshair": CrossHairBackend(),
+                        "hypothesis": HypothesisBackend(),
+                    },
+                )
+                required = [
+                    condition for condition in report["conditions"] if condition["required"]
+                ]
+                self.assertEqual(status, 0)
+                self.assertEqual(report["status"], "passed")
+                self.assertEqual([condition["id"] for condition in required], ["post:0", "post:1"])
+                for condition in required:
+                    self.assertEqual(condition["status"], "tested")
+                    self.assertEqual(
+                        [attempt["status"] for attempt in condition["attempts"]],
+                        ["unsupported", "tested"],
+                    )
+                    self.assertEqual(
+                        condition["attempts"][0]["diagnostic_code"],
+                        "multiline_contract_unsupported",
+                    )
+
     def test_pydantic_candidates_run_validators_and_count_rejections(self):
         source = '''from typing import Literal, Self
 from pydantic import BaseModel, model_validator

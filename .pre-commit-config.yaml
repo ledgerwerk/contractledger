@@ -12,7 +12,7 @@ exclude: |
   # Don't bother non-technical authors with formatting issues in docs
   readme/.*\.(rst|md)$|
   # Ignore build and dist directories in addons
-  /build/|/dist/|/dev/|/notnebooks/
+  /build/|/dist/|/dev/|/notebooks/
   # You don't usually want a bot to modify your legal texts
   (LICENSE.*|COPYING.*)|
 default_language_version:
@@ -20,6 +20,12 @@ default_language_version:
 repos:
   - repo: local
     hooks:
+      - id: contractledger-format
+        name: contractledger format --check
+        entry: contractledger format --check
+        language: system
+        pass_filenames: false
+        always_run: true
       - id: ruff-check
         name: ruff check
         entry: ruff check --fix --exit-non-zero-on-fix --config=.ruff.toml --force-exclude
@@ -27,7 +33,7 @@ repos:
         types_or: [python, pyi]
       - id: ruff-format
         name: ruff format
-        entry: ruff format --force-exclude
+        entry: ruff format --config=.ruff.toml --force-exclude
         language: system
         types_or: [python, pyi]
   - repo: https://github.com/asottile/pyupgrade

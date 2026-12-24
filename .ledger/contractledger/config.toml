@@ -22,5 +22,9 @@ exclude = [
 [contracts]
 require_public = true
 
+[formatting]
+line_length = "auto"
+strict = true
+
 [verification]
 crosshair_timeout = 10

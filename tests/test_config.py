@@ -27,6 +27,9 @@ class ConfigTests(unittest.TestCase):
         self.assertEqual(config.effects_mode, "warn")
         self.assertEqual(config.effects_vocabulary, "standard")
         self.assertEqual(config.effects_allow, ())
+        self.assertEqual(config.format_line_length, "auto")
+        self.assertFalse(config.format_strict)
+        self.assertIsNone(config.ruff_config_path)
 
     def test_valid_config_is_loaded(self):
         with tempfile.TemporaryDirectory() as td:
@@ -43,6 +46,10 @@ exclude = ["tests"]
 require_public = true
 public_mode = "exports"
 public_modules = ["pkg.api.*", "pkg.errors"]
+[formatting]
+line_length = 79
+strict = true
+ruff_config = "ruff.toml"
 [verification]
 crosshair_timeout = 4
 [effects]
@@ -62,6 +69,9 @@ allow = ["project-specific-effect"]
         self.assertEqual(config.public_modules, ("pkg.api.*", "pkg.errors"))
         self.assertTrue(config.protect_signatures)
         self.assertEqual(config.crosshair_timeout, 4)
+        self.assertEqual(config.format_line_length, 79)
+        self.assertTrue(config.format_strict)
+        self.assertEqual(config.ruff_config_path, "ruff.toml")
         self.assertEqual(config.effects_mode, "strict")
         self.assertEqual(config.effects_vocabulary, "standard")
         self.assertEqual(config.effects_allow, ("project-specific-effect",))
@@ -190,6 +200,27 @@ protect_signatures = 1
 [effects]
 {setting}
 """,
+                        encoding="utf-8",
+                    )
+                    with self.assertRaisesRegex(ConfigError, expected):
+                        load_config(root)
+
+    def test_invalid_formatting_settings_are_rejected(self):
+        cases = [
+            ("line_length = 0", "positive integer"),
+            ("line_length = true", "positive integer"),
+            ('line_length = "88"', "positive integer"),
+            ('strict = "true"', "formatting.strict"),
+            ('ruff_config = ""', "non-empty path string"),
+        ]
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td)
+            path = root / CONFIG_PATH
+            path.parent.mkdir(parents=True)
+            for setting, expected in cases:
+                with self.subTest(setting=setting):
+                    path.write_text(
+                        f"schema_version = 1\n[formatting]\n{setting}\n",
                         encoding="utf-8",
                     )
                     with self.assertRaisesRegex(ConfigError, expected):

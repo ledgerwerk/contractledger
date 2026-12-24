@@ -9,7 +9,7 @@ This is the maintainer checklist for a ContractLedger release. Do not publish un
 3. Run ArchLedger strict checks, fail-on-unlinked source tracking, and confirm the generated `docs/architecture.md` is current.
 4. Build the Markdown docs with Sphinx warnings treated as errors and review CLI command names/options against the parser.
 5. Review and strictly check the ReleaseLedger release and generated `docs/changelog.md`.
-6. Run tests, Ruff, strict BasedPyright, package build, and Twine checks.
+6. Run contract formatting, tests, Ruff, strict BasedPyright, package build, and Twine checks.
 7. Clean stale build artifacts before producing release artifacts.
 8. Install the wheel in an isolated environment, verify all version surfaces, and run the installed CLI smoke project.
 9. Publish only after all gates pass.
@@ -49,7 +49,9 @@ contractledger baseline diff --json
 contractledger status --json
 contractledger view --no-color
 
+contractledger format --check
 ruff check .
+ruff format --check .
 basedpyright contractledger
 python -m pytest
 python -m sphinx -W -b html docs docs/_build/html

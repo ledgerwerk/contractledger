@@ -11,6 +11,14 @@ This page documents ContractLedger's JSON interface for coding agents and CI. Na
 
 Legacy `verify PATH` and `typecheck PATH` delegate the selected external tool's output and exit status. The structured `verify` report uses the documented 0–3 statuses above.
 
+## Contract formatting
+
+`format --json` uses the native `schema_version: 1` envelope and reports `mode` (`check`, `diff`, or `write`), `ok`, per-file results, findings, and summary counts. Check is the default mode. Exit status is `0` for a clean check or successful write, `1` for overlong or unformattable contract declarations, and `2` for invocation, source, I/O, or strict policy failures.
+
+Each file result includes `path` and `file`, `changed`, the effective `line_length`, its `line_length_source`, whether that policy was verified, and any mismatch flag. A finding includes its diagnostic `code`, level, path/file, symbol, `clause_kind`, `source_span`, `actual_width`, effective `line_length`, and `fixable`. A source span uses one-based line numbers and zero-based columns. `--diff --json` adds a unified `diff` string to each file result. `--check` and `--diff` do not write source or baseline files. The formatter never accepts or synchronizes a baseline.
+
+Important formatter diagnostics include `contract-line-too-long`, `contract-unformattable`, `format-policy-unresolved`, and `unsafe-format-rewrite`. A strict unresolved policy or unsafe rewrite is an exit-2 failure; an unformattable declaration is an exit-1 finding and prevents writes for the planned files.
+
 ## Scan output
 
 `scan --json` includes detailed symbol records and findings. `scan --summary --json` omits those arrays and returns aggregate counts with finding counts by code. `--symbols` can be combined with `--summary` to include detailed records. The `--public`, `--behavior`, and `--effects` filters can be combined and select their intersection.
@@ -146,7 +154,7 @@ The example illustrates an unsuccessful strict-symbolic policy even though Hypot
 
 ## Baselines
 
-Native command and verifier-preflight envelopes use schema 1. Structured `verify` reports use schema 2. The file `.ledger/contractledger/baseline.json` has its own schema version. Baseline schema 2 separates public identity, resolved definition, optional signature, behavior, and effects. Schema-1 baselines remain readable but provide no signature or export-identity guarantee. See [Approved baselines](baselines.md) for baseline migration and trust semantics.
+Native command and verifier-preflight envelopes use schema 1. Structured `verify` reports use schema 2. The file `.ledger/contractledger/baseline.json` has its own schema version. Baseline schemas 1 and 2 retain their historical raw-expression identity; new schema-3 snapshots use canonical AST expression identity for behavior clauses. See [Approved baselines](baselines.md) for baseline migration and trust semantics.
 
 ## Fields to rely on
 
@@ -159,4 +167,5 @@ contractledger status --json
 contractledger check PATH --json
 contractledger baseline diff --json
 contractledger scan --summary --json
+contractledger format --check
 ```

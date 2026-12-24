@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import ast
 import hashlib
 import json
 import os
@@ -52,6 +53,14 @@ def _component(payload: object) -> dict[str, Any]:
     return {"fingerprint": _fingerprint(payload), "payload": payload}
 
 
+def _expression_identity(expression: str) -> str:
+    try:
+        tree = ast.parse(expression, mode="eval")
+    except SyntaxError:
+        return expression
+    return ast.dump(tree, include_attributes=False)
+
+
 def current_snapshot(
     symbols: Iterable[SymbolContract],
     exports: Iterable[ExportContract],
@@ -59,9 +68,24 @@ def current_snapshot(
 ) -> dict[str, Any]:
     """Build the schema-2 baseline categories for the configured public mode.
 
-    post[]: __return__["schema_version"] == 2 and __return__["mode"] == config.public_mode and __return__["protect_signatures"] == config.protect_signatures
+    post[]: (
+        __return__["schema_version"] == 2 and __return__["mode"] == config.public_mode and
+        __return__["protect_signatures"] == config.protect_signatures
+    )
     Effects:
     pure"""  # noqa: E501
+    return _current_snapshot(symbols, exports, config, schema_version=2)
+
+
+def _current_snapshot(
+    symbols: Iterable[SymbolContract],
+    exports: Iterable[ExportContract],
+    config: Config,
+    *,
+    schema_version: int = 3,
+) -> dict[str, Any]:
+    if schema_version not in (2, 3):
+        raise ValueError(f"Unsupported snapshot schema_version: {schema_version}")
     symbol_list = tuple(symbols)
     symbol_by_id = {symbol.symbol: symbol for symbol in symbol_list}
     records: dict[str, dict[str, Any]] = {}
@@ -78,7 +102,14 @@ def current_snapshot(
         )
         clauses = (
             [
-                {"kind": clause.kind, "expression": clause.expression}
+                {
+                    "kind": clause.kind,
+                    "expression": (
+                        clause.expression
+                        if schema_version == 2
+                        else _expression_identity(clause.expression)
+                    ),
+                }
                 for clause in definition.clauses
             ]
             if definition is not None
@@ -101,7 +132,7 @@ def current_snapshot(
                 add_record(symbol.symbol, symbol.symbol, symbol)
 
     return {
-        "schema_version": 2,
+        "schema_version": schema_version,
         "mode": config.public_mode,
         "protect_signatures": config.protect_signatures,
         "symbols": records,
@@ -114,7 +145,7 @@ def write_snapshot(
     config: Config | None = None,
     exports: Iterable[ExportContract] = (),
 ) -> Path:
-    """Write a deterministic schema-2 snapshot atomically.
+    """Write a deterministic schema-3 snapshot atomically.
 
     post[]: __return__ == root / BASELINE_PATH and __return__.is_file()
     Effects:
@@ -126,7 +157,7 @@ def write_snapshot(
     path.parent.mkdir(parents=True, exist_ok=True)
     content = (
         json.dumps(
-            current_snapshot(symbols, exports, config),
+            _current_snapshot(symbols, exports, config, schema_version=3),
             indent=2,
             sort_keys=True,
         )
@@ -268,12 +299,41 @@ def _load_schema2(data: dict[str, Any]) -> None:
         )
 
 
+def _load_schema3(data: dict[str, Any]) -> None:
+    _load_schema2(data)
+    symbols = cast(dict[str, Any], data["symbols"])
+    for identity, entry_value in symbols.items():
+        entry = cast(dict[str, Any], entry_value)
+        behavior = cast(dict[str, Any], entry["behavior"])
+        clauses = cast(list[object], behavior["payload"])
+        for clause_value in clauses:
+            if not isinstance(clause_value, dict):
+                raise _invalid(f"Behavior clause for {identity!r} must be an object")
+            clause = cast(dict[str, object], clause_value)
+            if not isinstance(clause.get("kind"), str) or not isinstance(
+                clause.get("expression"), str
+            ):
+                raise _invalid(
+                    f"Behavior clause for {identity!r} must include string kind and expression"
+                )
+
+
 def load(root: Path) -> dict[str, Any] | None:
     """Read and validate a schema-1 or schema-2 baseline.
 
     post[]: __return__ is None or __return__["schema_version"] in (1, 2)
     Effects:
     filesystem-read"""
+    baseline = _load_supported(root)
+    if baseline is not None and baseline["schema_version"] == 3:
+        raise BaselineError(
+            "unsupported-baseline-schema",
+            "Unsupported baseline schema_version: 3",
+        )
+    return baseline
+
+
+def _load_supported(root: Path) -> dict[str, Any] | None:
     path = root / BASELINE_PATH
     try:
         raw_data: object = json.loads(path.read_text(encoding="utf-8"))
@@ -286,15 +346,17 @@ def load(root: Path) -> dict[str, Any] | None:
         raise _invalid("Baseline must be a JSON object")
     data = cast(dict[str, Any], raw_data)
     schema_version = data.get("schema_version")
-    if type(schema_version) is not int or schema_version not in (1, 2):
+    if type(schema_version) is not int or schema_version not in (1, 2, 3):
         raise BaselineError(
             "unsupported-baseline-schema",
             f"Unsupported baseline schema_version: {schema_version!r}",
         )
     if schema_version == 1:
         _load_schema1(data)
-    else:
+    elif schema_version == 2:
         _load_schema2(data)
+    else:
+        _load_schema3(data)
     return data
 
 
@@ -318,7 +380,7 @@ def _legacy_diff(
     )
 
 
-def _schema2_diff(existing: dict[str, Any], current: dict[str, Any]) -> BaselineDiff:
+def _snapshot_diff(existing: dict[str, Any], current: dict[str, Any]) -> BaselineDiff:
     old: dict[str, Any] = existing["symbols"]
     new: dict[str, Any] = current["symbols"]
     old_keys, new_keys = set(old), set(new)
@@ -377,19 +439,32 @@ def diff(
 ) -> BaselineDiff:
     """Compare current contracts with either supported baseline schema.
 
-    post[]: __return__.added == sorted(__return__.added) and __return__.changed == sorted(__return__.changed) and __return__.removed == sorted(__return__.removed) and __return__.api_added == sorted(__return__.api_added) and __return__.api_removed == sorted(__return__.api_removed) and __return__.api_retargeted == sorted(__return__.api_retargeted) and __return__.signature_changed == sorted(__return__.signature_changed) and __return__.behavior_changed == sorted(__return__.behavior_changed) and __return__.effects_changed == sorted(__return__.effects_changed)
+    post[]: (
+        __return__.added == sorted(__return__.added) and __return__.changed ==
+        sorted(__return__.changed) and __return__.removed == sorted(__return__.removed) and
+        __return__.api_added == sorted(__return__.api_added) and __return__.api_removed ==
+        sorted(__return__.api_removed) and __return__.api_retargeted ==
+        sorted(__return__.api_retargeted) and __return__.signature_changed ==
+        sorted(__return__.signature_changed) and __return__.behavior_changed ==
+        sorted(__return__.behavior_changed) and __return__.effects_changed ==
+        sorted(__return__.effects_changed)
+    )
     Effects:
     filesystem-read"""  # noqa: E501
     if config is None:
         config = load_config(root)
-    existing = load(root)
+    existing = _load_supported(root)
     symbol_list = tuple(symbols)
     export_list = tuple(exports)
     if existing is None:
-        snapshot = current_snapshot(symbol_list, export_list, config)
+        snapshot = _current_snapshot(symbol_list, export_list, config, schema_version=3)
         keys = sorted(snapshot["symbols"])
         api_added = keys if config.public_mode == "exports" else []
         return BaselineDiff(added=keys, api_added=api_added)
     if existing["schema_version"] == 1:
         return _legacy_diff(existing, symbol_list, config)
-    return _schema2_diff(existing, current_snapshot(symbol_list, export_list, config))
+    if existing["schema_version"] == 2:
+        current = current_snapshot(symbol_list, export_list, config)
+    else:
+        current = _current_snapshot(symbol_list, export_list, config, schema_version=3)
+    return _snapshot_diff(existing, current)

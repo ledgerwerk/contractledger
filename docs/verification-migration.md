@@ -29,6 +29,10 @@ contractledger verify PATH --backend hypothesis --policy tested --json
 
 The available backends are `crosshair`, `hypothesis`, `auto`, and `all`. `auto` runs CrossHair first and falls back to Hypothesis for unsupported, inconclusive, timed-out, or engine-error conditions. It does not fall back over a counterexample. `all` retains attempts from both backends.
 
+## Multiline conditions
+
+ContractLedger accepts explicitly parenthesized multiline behavior expressions natively, but CrossHair's PEP 316 parser is independent. CrossHair 0.0.118 was verified to reject multiline PEP 316 clauses, so the legacy and structured CrossHair paths report `multiline_contract_unsupported` instead of silently omitting the condition. `auto` and `all` may retain a Hypothesis fallback attempt. That result is `tested`, not symbolic confirmation, and does not satisfy `strict-symbolic` by itself. Verify compatibility again when changing CrossHair versions.
+
 `strict-symbolic` is the structured default and requires CrossHair confirmation for every required condition. A Hypothesis result cannot satisfy this policy. The `tested` policy accepts symbolic confirmation or at least the configured number of valid Hypothesis examples for every required condition. The default threshold is 100. Concrete tests are not proof.
 
 `--total-timeout` sets the whole structured-run wall-clock budget. If omitted, ContractLedger derives a budget from the condition count and per-condition timeout. `--min-valid-examples` controls the minimum valid Hypothesis examples. `--strategy-module` may be repeated to import custom strategy registrations in worker processes.

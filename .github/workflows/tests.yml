@@ -54,8 +54,12 @@ jobs:
         run: python -m sphinx -W -b html docs docs/_build/html
       - name: Run tests
         run: python -m pytest
+      - name: Check ContractLedger contract formatting
+        run: contractledger format --check
       - name: Run Ruff
         run: ruff check .
+      - name: Check Ruff formatting
+        run: ruff format --check .
       - name: Run strict BasedPyright
         run: basedpyright contractledger
       - name: Scan ContractLedger core
