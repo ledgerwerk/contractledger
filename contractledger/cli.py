@@ -1121,7 +1121,7 @@ def _format_exit_status(
 
 
 def cmd_format(args: argparse.Namespace) -> int:
-    root = _root()
+    root = _root().resolve()
     config = load_config(root)
     mode = "write" if args.write else "diff" if args.diff else "check"
     paths = args.paths or ["."]

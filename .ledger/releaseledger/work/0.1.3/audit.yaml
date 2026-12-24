@@ -1,0 +1,69 @@
+schema_version: 1
+object_type: commit_audit_sheet
+versioning:
+  schema_version: 1
+  revision: 1
+release_version: 0.1.3
+git_base_ref: v0.1.2
+git_base_sha: bc3e081b085eafbb2c12c4db8966fa142957bc21d84296d34c093d7bf8020159
+git_head_ref: HEAD
+git_head_sha: 9c0fb68908d7bc75b3f5a2534f0c01b5eddb460d3d9561a9f127397a0b19514a
+git_range: bc3e081b085eafbb2c12c4db8966fa142957bc21d84296d34c093d7bf8020159..9c0fb68908d7bc75b3f5a2534f0c01b5eddb460d3d9561a9f127397a0b19514a
+commit_count: 1
+rows:
+- sha: 9c0fb68908d7bc75b3f5a2534f0c01b5eddb460d3d9561a9f127397a0b19514a
+  source_ref: git:9c0fb68908d7bc75b3f5a2534f0c01b5eddb460d3d9561a9f127397a0b19514a
+  short_sha: 9c0fb68
+  changed_paths:
+  - .github/workflows/pre-commit.yml
+  - .github/workflows/tests.yml
+  - .ledger/contractledger/baseline.json
+  - .ledger/contractledger/config.toml
+  - .pre-commit-config.yaml
+  - README.md
+  - contractledger/baseline.py
+  - contractledger/checks.py
+  - contractledger/cli.py
+  - contractledger/config.py
+  - contractledger/contracts.py
+  - contractledger/format_policy.py
+  - contractledger/formatting.py
+  - contractledger/model.py
+  - contractledger/scan_cache.py
+  - contractledger/skills/contractledger/SKILL.md
+  - contractledger/verification.py
+  - contractledger/view.py
+  - docs/agent-workflow.md
+  - docs/baselines.md
+  - docs/cli.md
+  - docs/configuration.md
+  - docs/contracts.md
+  - docs/development.md
+  - docs/formatting.md
+  - docs/index.md
+  - docs/machine-interface.md
+  - docs/release.md
+  - docs/verification-migration.md
+  - docs/verification.md
+  - pyproject.toml
+  - skills/contractledger/SKILL.md
+  - tests/test_baseline.py
+  - tests/test_cli.py
+  - tests/test_config.py
+  - tests/test_contracts.py
+  - tests/test_format_policy.py
+  - tests/test_formatting.py
+  - tests/test_formatting_cli.py
+  - tests/test_precommit_formatting.py
+  - tests/test_verification.py
+  stats:
+    files_changed: 41
+    insertions: 3416
+    deletions: 196
+  inspected: false
+  inspected_paths: []
+  observed_behavior: ''
+  public_impact: unknown
+  decision: needs_review
+  stale: false
+  evidence_subject: 'feat: migrate to schema-3'

@@ -42,6 +42,24 @@ def make_module(root: Path, *, newline: str = "\n") -> Path:
 
 
 class FormattingCliTests(unittest.TestCase):
+    def test_format_through_symlinked_root(self):
+        with tempfile.TemporaryDirectory() as td:
+            base = Path(td).resolve()
+            root = base / "project"
+            root.mkdir()
+            alias = base / "alias"
+            alias.symlink_to(root, target_is_directory=True)
+            source = make_module(alias)
+            config = load_config(alias)
+            scan = discover(alias, source, config)
+
+            plan = plan_format_file(alias, source, scan.symbols, config, line_length_override=60)
+            status, data = run_format(alias, "module.py", "--check", "--line-length", "60")
+
+            self.assertEqual(plan.relative_path, "module.py")
+            self.assertEqual(status, 1)
+            self.assertEqual(data["files"][0]["path"], "module.py")
+
     def test_check_and_diff_are_read_only_and_json_is_deterministic(self):
         with tempfile.TemporaryDirectory() as td:
             root = Path(td)

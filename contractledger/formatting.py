@@ -619,6 +619,7 @@ def plan_format_file(
 ) -> FormatFilePlan:
     root = root.resolve()
     path = source_path if source_path.is_absolute() else root / source_path
+    path = path.parent.resolve() / path.name
     relative_path = path.relative_to(root).as_posix()
     original_bytes = path.read_bytes()
     source = original_bytes.decode("utf-8")
