@@ -9,6 +9,7 @@ contractledger baseline diff --json
 contractledger scan --summary --json
 contractledger scan PATH --public --behavior --json
 contractledger inspect SYMBOL --signature --json
+contractledger effects scan --json
 ```
 
 Check the approved state and inspect the target declaration before editing. If the baseline is missing or drifted, report it. Do not silently approve a new baseline.
@@ -22,6 +23,8 @@ contractledger baseline diff --json
 contractledger typecheck PATH
 contractledger verify PATH --plan --json
 ```
+
+For local iteration, inspect `contractledger impact --base HEAD --json` and use `contractledger test --changed --base HEAD`. The runner may broaden to the full suite when evidence is unavailable or impact is uncertain. Use `contractledger test --all` and the repository's existing verification gates before completion. Changed selection and cached verification are not correctness proofs. Install the optional `incremental` extra only when using testmon and coverage evidence. Review [Effect-aware and incremental verification](effect-aware-verification.md) for limits and fallback reasons.
 
 `check` validates the target and compares the complete repository baseline, even when `PATH` is narrow. `baseline diff` is the explicit approval/drift gate. Run type checking when BasedPyright is installed. The verifier plan is an AST-only preflight and does not invoke CrossHair. Use `--pure-only` to select explicitly pure behavioral declarations; this metadata is not proof of purity or safety. Run CrossHair only when the target is trusted and symbolic analysis is appropriate.
 

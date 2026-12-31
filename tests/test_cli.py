@@ -1,5 +1,6 @@
 import io
 import json
+import subprocess
 import tempfile
 import unittest
 from contextlib import redirect_stderr, redirect_stdout
@@ -15,9 +16,15 @@ from contractledger.cli import (
     cmd_baseline_sync,
     cmd_capabilities,
     cmd_check,
+    cmd_effects_check,
+    cmd_effects_graph,
+    cmd_effects_scan,
+    cmd_effects_verify,
+    cmd_impact,
     cmd_inspect,
     cmd_scan,
     cmd_status,
+    cmd_test,
     cmd_verify,
     cmd_view,
     main,
@@ -60,6 +67,213 @@ class CliBaselineTests(unittest.TestCase):
 
         self.assertIs(args.func, cmd_baseline_sync)
         self.assertTrue(args.json)
+
+    def test_impact_and_pytest_modes_parse_explicitly(self):
+        impact = build_parser().parse_args(["impact", "--base", "main", "--json"])
+        changed = build_parser().parse_args(
+            ["test", "--changed", "--base", "main", "--", "-k", "focused"]
+        )
+        verify = build_parser().parse_args(["verify", "--changed", "--base", "main", "--json"])
+        self.assertIs(impact.func, cmd_impact)
+        self.assertEqual(impact.base, "main")
+        self.assertTrue(impact.json)
+        self.assertIs(changed.func, cmd_test)
+        self.assertEqual(changed.mode, "changed")
+        self.assertEqual(changed.base, "main")
+        self.assertEqual(changed.pytest_args, ["--", "-k", "focused"])
+        self.assertIs(verify.func, cmd_verify)
+        self.assertTrue(verify.changed)
+        self.assertEqual(verify.base, "main")
+
+    def test_effects_commands_are_registered(self):
+        scan = build_parser().parse_args(["effects", "scan", "--json"])
+        check = build_parser().parse_args(["effects", "check", "--strict", "--json"])
+        graph = build_parser().parse_args(["effects", "graph", "--json"])
+        verify = build_parser().parse_args(
+            ["effects", "verify", "--strict", "--json", "--", "tests/test_sample.py"]
+        )
+        self.assertIs(scan.func, cmd_effects_scan)
+        self.assertIs(check.func, cmd_effects_check)
+        self.assertTrue(check.strict)
+        self.assertIs(graph.func, cmd_effects_graph)
+        self.assertIs(verify.func, cmd_effects_verify)
+        self.assertEqual(verify.pytest_args, ["--", "tests/test_sample.py"])
+
+    def test_effect_json_is_deterministic_and_graph_paths_are_relative(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            (root / "app.py").write_text(
+                "def fetch():\n"
+                '    """Effects:\\n        pure"""\n'
+                '    return open("resource").read()\n',
+                encoding="utf-8",
+            )
+            first_status, first = run_json_command(root, cmd_effects_scan)
+            second_status, second = run_json_command(root, cmd_effects_scan)
+            graph_status, graph = run_json_command(root, cmd_effects_graph)
+            strict_status, strict = run_json_command(root, cmd_effects_check, strict=True)
+
+        self.assertEqual(first_status, 0)
+        self.assertEqual(second_status, 0)
+        self.assertEqual(first, second)
+        self.assertEqual(first["schema_version"], 1)
+        self.assertEqual(graph_status, 0)
+        self.assertEqual(graph["graph"]["root"], ".")
+        self.assertNotIn(str(root), json.dumps(graph))
+        self.assertEqual(strict_status, 1)
+        self.assertTrue(any(finding["code"] == "CL-EFFECT-001" for finding in strict["findings"]))
+
+    def test_effect_verify_json_keeps_pytest_output_off_stdout(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            (root / "app.py").write_text(
+                'def operation():\n    """Effects:\\n        filesystem-read"""\n    return None\n',
+                encoding="utf-8",
+            )
+            stdout = io.StringIO()
+            stderr = io.StringIO()
+
+            def fake_run(_root: Path, _pytest_args: tuple[str, ...], report_path: Path):
+                report_path.parent.mkdir(parents=True, exist_ok=True)
+                report_path.write_text(
+                    json.dumps(
+                        {
+                            "schema_version": 1,
+                            "complete": True,
+                            "pytest_exit_status": 0,
+                            "overflow": False,
+                            "unattributed_events": 0,
+                            "infrastructure_events": 1,
+                            "events": [
+                                {
+                                    "test_id": "tests/test_app.py::test_operation",
+                                    "effect": "network-write",
+                                    "event_type": "socket.connect",
+                                    "source": {"path": "app.py", "line": 3},
+                                    "uncertain": False,
+                                    "count": 1,
+                                }
+                            ],
+                        }
+                    ),
+                    encoding="utf-8",
+                )
+                return 0, "pytest output\\n", ""
+
+            with (
+                patch("contractledger.cli._root", return_value=root),
+                patch("contractledger.cli.run_observed_pytest", side_effect=fake_run),
+                redirect_stdout(stdout),
+                redirect_stderr(stderr),
+            ):
+                args = build_parser().parse_args(["effects", "verify", "--strict", "--json"])
+                status = args.func(args)
+            report = json.loads(stdout.getvalue())
+
+        self.assertEqual(status, 1)
+        self.assertIn("pytest output", stderr.getvalue())
+        self.assertEqual(len(report["runtime_findings"]), 1, report)
+        self.assertEqual(report["runtime_findings"][0]["code"], "CL-EFFECT-004")
+        self.assertEqual(report["runtime_findings"][0]["effect"], "network-write")
+        self.assertNotIn(str(root), json.dumps(report))
+
+    def test_strict_effect_verify_explains_incomplete_runtime_evidence(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            (root / "module.py").write_text("def plain():\n    return 1\n", encoding="utf-8")
+            output = io.StringIO()
+            stderr = io.StringIO()
+
+            def fake_run(_root: Path, _pytest_args: tuple[str, ...], report_path: Path):
+                report_path.parent.mkdir(parents=True, exist_ok=True)
+                report_path.write_text(
+                    json.dumps(
+                        {
+                            "schema_version": 1,
+                            "complete": False,
+                            "pytest_exit_status": 0,
+                            "overflow": False,
+                            "unattributed_events": 0,
+                            "infrastructure_events": 0,
+                            "events": [],
+                        }
+                    ),
+                    encoding="utf-8",
+                )
+                return 0, "pytest ran\\n", ""
+
+            with (
+                patch("contractledger.cli._root", return_value=root),
+                patch("contractledger.cli.run_observed_pytest", side_effect=fake_run),
+                redirect_stdout(output),
+                redirect_stderr(stderr),
+            ):
+                args = build_parser().parse_args(["effects", "verify", "--strict"])
+                status = args.func(args)
+
+        self.assertEqual(status, 1)
+        self.assertEqual(stderr.getvalue(), "")
+        self.assertIn("CL-EFFECT-005", output.getvalue())
+        self.assertIn("incomplete", output.getvalue())
+
+    def test_status_and_dashboard_report_effect_and_evidence_freshness(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            (root / "module.py").write_text("def plain():\n    return 1\n", encoding="utf-8")
+            status, data = run_json_command(root, cmd_status, path=None)
+            output = io.StringIO()
+            with patch("contractledger.cli._root", return_value=root), redirect_stdout(output):
+                view_status = cmd_view(SimpleNamespace(path=None, width=80, no_color=True))
+
+        self.assertEqual(status, 0)
+        self.assertEqual(view_status, 0)
+        self.assertEqual(data["incremental_evidence"]["status"], "missing")
+        self.assertIsNone(data["effect_analysis"]["observed_events"])
+        self.assertIn("Effect inventory and incremental evidence", output.getvalue())
+        self.assertIn("Test evidence: missing", output.getvalue())
+
+    def test_verify_changed_targets_only_impacted_behavior_contracts(self):
+        source = (
+            'def alpha() -> int:\n    """post[]: __return__ >= 0"""\n    return 1\n\n'
+            'def beta() -> int:\n    """post[]: __return__ >= 0"""\n    return 2\n'
+        )
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            (root / ".gitignore").write_text(".ledger/contractledger-cache/\n", encoding="utf-8")
+            subprocess.run(["git", "init", "-q"], cwd=root, check=True)
+            subprocess.run(
+                ["git", "config", "user.email", "test@example.invalid"], cwd=root, check=True
+            )
+            subprocess.run(["git", "config", "user.name", "Test"], cwd=root, check=True)
+            app = root / "app.py"
+            app.write_text(source, encoding="utf-8")
+            subprocess.run(["git", "add", "app.py", ".gitignore"], cwd=root, check=True)
+            subprocess.run(["git", "commit", "-qm", "baseline"], cwd=root, check=True)
+            app.write_text(source.replace("return 1", "return 3"), encoding="utf-8")
+            output = io.StringIO()
+            stub = {
+                "status": "passed",
+                "summary": {"conditions": 1},
+                "conditions": [],
+                "targets": [],
+            }
+            with (
+                patch("contractledger.cli._root", return_value=root),
+                patch("contractledger.cli.verify_with_cache", return_value=(stub, 0)) as verify,
+                redirect_stdout(output),
+            ):
+                args = build_parser().parse_args(
+                    ["verify", "--changed", "--base", "HEAD", "--json"]
+                )
+                status = args.func(args)
+            report = json.loads(output.getvalue())
+            self.assertEqual(status, 0)
+
+        self.assertEqual(
+            [symbol.symbol for symbol in verify.call_args.args[1]], ["app.py:alpha"], report
+        )
+        self.assertFalse(verify.call_args.kwargs["force_full"])
+        self.assertEqual(report["incremental"]["selected_contracts"], ["app.py:alpha"])
 
     def test_scan_summary_is_bounded_deterministic_and_details_remain_available(self):
         with tempfile.TemporaryDirectory() as td:
@@ -928,6 +1142,11 @@ class DashboardRenderingTests(unittest.TestCase):
             public_effects_only=2,
             public_api_functions_without_behavior=3,
             public_postconditions_without_return=1,
+            inferred_effects=8,
+            effect_unknowns=2,
+            effect_findings=3,
+            observed_effects=None,
+            incremental_evidence="stale",
             validation_errors=0,
             validation_warnings=0,
             findings=(),
@@ -940,6 +1159,10 @@ class DashboardRenderingTests(unittest.TestCase):
 
         self.assertIn("READY", rendered)
         self.assertIn("Public surface", rendered)
+        self.assertIn("Effect inventory and incremental evidence", rendered)
+        self.assertIn("Unresolved symbol pairs: 2", rendered)
+        self.assertIn("Observed audit events: not run", rendered)
+        self.assertIn("Test evidence: stale", rendered)
         self.assertIn("Quality audit (non-blocking)", rendered)
         self.assertIn("Class invariants", rendered)
         self.assertIn("Effects only", rendered)

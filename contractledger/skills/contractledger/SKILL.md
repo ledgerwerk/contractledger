@@ -20,13 +20,14 @@ Use ContractLedger before and after modifying contracted Python behavior. Treat 
 7. Review its preconditions, postconditions, invariants, raises declarations, effects, and signature.
 8. Discover effective Ruff lint and formatter settings for each source file, using explicit config selection where repository hooks require it, and locate the project's local and CI quality gates.
 9. Include indentation and clause prefixes in physical line-length checks. Use documented multiline contract syntax only after verifying installed ContractLedger and backend support.
+10. Run `contractledger effects scan --json` and inspect inferred effects and unresolved sites. Treat the output as best-effort evidence, not a complete effect proof.
 
 ## While editing
 
 - Preserve approved contracts and effects.
 - Do not weaken, remove, or rewrite a contract merely to make verification pass.
 - If requested behavior conflicts with an approved contract, report the conflict and request a decision.
-- `Effects:` is declaration metadata. ContractLedger validates names and reports only limited, direct AST purity contradictions; it does not infer a complete effect set or enforce runtime effects.
+- `Effects:` declarations are upper bounds. `effects scan/check/graph` add best-effort AST inference and `effects verify` observes a limited set of audit events in a child process. Unknown sites are not pure; neither analysis proves the absence of effects or acts as a sandbox.
 - Include indentation and clause prefixes in physical line-length limits. Never weaken a contract or change lint/format policy to hide a violation. Use documented multiline syntax only when installed parser and backend versions support it.
 
 ## After editing
@@ -39,6 +40,7 @@ Use ContractLedger before and after modifying contracted Python behavior. Treat 
 6. Plan verification with `contractledger verify PATH --plan --json`; run configured backends only on trusted targets and report unsupported or unavailable results accurately.
 7. If any hook changes files, inspect the diff and rerun affected checks until stable.
 8. Report missing tools, unresolved violations, backend limitations, and failing required gates. Do not claim completion with required gates failing.
+   For local iteration, inspect `contractledger impact --base HEAD --json` and use `contractledger test --changed --base HEAD`. Review the reported fallback reasons and run `contractledger test --all` before completion. Changed selection and cached verification are not correctness proofs. If the optional incremental extra is absent, use the full test suite and report the fallback.
 
 ## Baseline policies
 

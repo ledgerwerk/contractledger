@@ -20,7 +20,7 @@ The approved baseline is reviewable repository state. Its SHA-256 fingerprints d
 
 ## Effects are not enforcement
 
-Effect declarations are metadata. They are neither inferred nor enforced and must not be treated as sandboxing or security controls. The `pure-only` verifier selection is based on this metadata and does not establish safety.
+Effect declarations are metadata and do not restrict execution. The `effects scan/check/graph` commands use best-effort static analysis, and `effects verify` observes a limited set of Python audit events in a child process. Neither covers all behavior or acts as sandboxing. The `pure-only` verifier selection is based on declaration metadata and does not establish safety. Runtime absence is not evidence of purity.
 
 ## File access
 

@@ -9,7 +9,7 @@ section: building_block_view
 level: 2
 parent: block-0050
 order: 10
-version: 19
+version: 21
 diagram: diagram-0072
 quality_characteristics:
   - separate machine and human output
@@ -30,7 +30,13 @@ source_refs:
     reason: Renders human-readable dashboard output.
   - path: tests/test_cli.py
     role: validates
-    reason: Exercises command parsing, output, and exit status.
+    reason: Covers command parsing, output, and exit status.
+  - path: docs/cli.md
+    role: documents
+    reason: Documents public commands and compatibility behavior.
+  - path: docs/effect-aware-verification.md
+    role: documents
+    reason: Explains effect, impact, runtime, and cache commands.
 links:
   - rel: implements
     target: block-0051
@@ -45,14 +51,14 @@ links:
 
 ## Motivation
 
-Place command dispatch and presentation at the application boundary so native analysis, baseline handling, and optional subprocesses share predictable CLI behavior.
+Place command dispatch and presentation at the application boundary so native analysis, baseline handling, incremental planning, and optional subprocesses share predictable CLI behavior.
 
 ## Contained building blocks
 
-- `contractledger.cli` parses commands, resolves the working-directory project root, and coordinates operations.
-- `contractledger.model` carries structured findings, export identities, signatures, declaration categories, and results.
-- `contractledger.view` renders the human dashboard separately from JSON.
+- `contractledger.cli` parses commands, resolves the working-directory project root, and coordinates analysis, baseline, test, and verification operations.
+- `contractledger.model` carries structured findings, export identities, signatures, declaration categories, and scan results.
+- `contractledger.view` renders the human dashboard separately from JSON and includes effect inventory and evidence freshness summaries.
 
 ## Important interfaces
 
-The CLI offers aggregate scan summaries, symbol details, public and declaration-focused filters, focused export and signature inspection, and non-executing verifier preflight. Machine clients consume structured output and exit status rather than dashboard text. Pure-only verification is opt-in and selects declarations marked pure; that metadata is not a safety guarantee.
+The CLI offers scan summaries, symbol details, public and declaration-focused filters, focused export and signature inspection, non-executing verifier preflight, effects inventory/check/graph/runtime commands, conservative impact planning, and full/learn/changed pytest modes. Machine clients consume versioned structured output and exit status rather than dashboard text. Existing checks and baseline behavior remain separate from best-effort effect reports. Incremental and runtime commands preserve pytest status and explain fallback or incomplete evidence. Pure-only verification remains opt-in; its metadata is not a safety guarantee.

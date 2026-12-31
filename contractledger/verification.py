@@ -253,6 +253,22 @@ def _policy_result(
     return "assurance_not_established", 3
 
 
+def summarize_conditions(
+    conditions: list[dict[str, Any]], policy: str, min_valid_examples: int
+) -> tuple[str, int, dict[str, int], int]:
+    for condition in conditions:
+        if condition["required"]:
+            condition["status"] = _attempt_status(condition)
+            statuses = {attempt["status"] for attempt in condition["attempts"]}
+            condition["disagreement"] = "counterexample" in statuses and bool(
+                statuses.intersection({"confirmed", "tested"})
+            )
+    outcome, exit_code = _policy_result(conditions, policy, min_valid_examples)
+    counts = Counter(condition["status"] for condition in conditions)
+    valid_examples = sum(_valid_examples(condition) for condition in conditions)
+    return outcome, exit_code, dict(sorted(counts.items())), valid_examples
+
+
 def verify_symbols(
     root: Path,
     symbols: list[SymbolContract],
@@ -359,15 +375,9 @@ def verify_symbols(
             target_record["attempts"].append(
                 {key: value for key, value in attempt.items() if key != "conditions"}
             )
-    for condition in conditions:
-        if condition["required"]:
-            condition["status"] = _attempt_status(condition)
-            statuses = {attempt["status"] for attempt in condition["attempts"]}
-            condition["disagreement"] = "counterexample" in statuses and bool(
-                statuses.intersection({"confirmed", "tested"})
-            )
-    outcome, exit_code = _policy_result(conditions, policy, min_valid_examples)
-    counts = Counter(condition["status"] for condition in conditions)
+    outcome, exit_code, counts, valid_examples = summarize_conditions(
+        conditions, policy, min_valid_examples
+    )
     report = {
         "schema_version": 2,
         "ok": exit_code == 0,
@@ -383,7 +393,7 @@ def verify_symbols(
             "conditions": len(conditions),
             "required_conditions": sum(condition["required"] for condition in conditions),
             "by_status": dict(sorted(counts.items())),
-            "valid_examples": sum(_valid_examples(condition) for condition in conditions),
+            "valid_examples": valid_examples,
         },
         "conditions": conditions,
         "targets": targets,

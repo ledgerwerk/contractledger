@@ -1,6 +1,6 @@
 ---
 title: "Architecture Documentation"
-version: 14
+version: 17
 generator: "archledger 0.4.1.dev3+gebfeff07e"
 arc42_template_version: "9.0-EN"
 ---
@@ -72,6 +72,9 @@ The package supports Python 3.10 or newer. Python 3.10 uses the conditional `tom
 - **ContractLedger baseline configuration and snapshot live under the ledger directory**
   - Impact: The approved contract set and its configuration are reviewable repository state and must remain aligned with implementation and CI.
   - Notes: The repository keeps ContractLedger configuration and its repository-wide contract snapshot under `.ledger/contractledger/`. Manual mode treats the snapshot as an explicitly approved baseline. Managed mode treats it as generated state that can be synchronized only after source and contract validation succeeds. Both configuration and snapshot remain reviewable repository data aligned with implementation and CI.
+- **Keep machine-readable CLI output isolated**
+  - Impact: JSON stdout remains parseable while diagnostics and delegated pytest output use stderr.
+  - Notes: Native JSON commands must emit one parseable structured document on stdout. Progress, diagnostics, and delegated pytest output are routed to stderr when JSON is requested. Text-only human commands may use stdout for their presentation. This keeps machine clients independent from human-readable output and makes subprocess status and report data separately consumable.
 
 # Context and Scope
 
@@ -162,7 +165,7 @@ A targeted check may fail because another file changed an approved contract, whi
 ## Separate machine JSON from the human dashboard
 
 **Drivers:** quality-0018, quality-0022
-**Constraints:**
+**Constraints:** constraint-0083
 **Related ADRs:** adr-0080
 
 ## Strategy
@@ -220,21 +223,54 @@ Place the ContractLedger application in its actual local operating context: a Py
 
 The checkout is the source of inspected code and repository settings. Optional tools are selected explicitly and remain outside the mandatory runtime.
 
+## Whitebox Shared source, effect, and impact analysis
+
+## Motivation
+
+Share one deterministic, import-free AST graph between effect analysis, Git change mapping, and test-impact planning. Keep unknown behavior explicit so static effect inventory and test selection can explain their limits.
+
+## Contained building blocks
+
+- `contractledger.analysis` extracts symbol identities, source spans, dependency edges, fingerprints, reverse closures, and old/new Git changes.
+- `contractledger.effect_analysis` propagates versioned effect rules through the shared graph and emits deterministic witnesses and policy findings.
+- `contractledger.impact` combines changed symbols, graph closure, and stored test evidence to select tests or require a full run.
+
+## Important interfaces
+
+Analysis reads source without importing target modules and serializes relative paths with stable ordering. Effect reports separate declared, inferred, and unresolved behavior. Impact plans preserve pytest node IDs and expose evidence quality, unresolved edges, and fallback reasons. Heuristic resolution is not proof that an edge or effect set is complete.
+
+## Whitebox Incremental execution and runtime evidence
+
+## Motivation
+
+Keep incremental execution explainable and disposable. Preserve the full pytest and contract-verification paths, and isolate irreversible Python audit hooks from the parent CLI process.
+
+## Contained building blocks
+
+- `contractledger.testing` runs pytest with full, learning, changed, and observed modes using the current interpreter.
+- `contractledger.pytest_plugin` captures collection and test-phase outcomes; `contractledger.evidence` combines these manifests with optional Coverage.py contexts and stores versioned per-test mappings in SQLite.
+- `contractledger.runtime` installs bounded audit observation in a dedicated pytest child; `contractledger.runtime_plugin` supplies active test context.
+- `contractledger.verification_cache` fingerprints contract dependencies and reuses only valid passing per-symbol reports.
+
+## Important interfaces
+
+Testmon and pytest-cov are optional. Missing, stale, incomplete, or uncertain impact evidence causes full-suite fallback. Runtime reports retain effect categories and relative attribution without event arguments or resource contents; audit observation is not a security sandbox. Verification failures, timeouts, and unsupported results are never cached as passing evidence.
+
 ## Whitebox CLI orchestration and human dashboard
 
 ## Motivation
 
-Place command dispatch and presentation at the application boundary so native analysis, baseline handling, and optional subprocesses share predictable CLI behavior.
+Place command dispatch and presentation at the application boundary so native analysis, baseline handling, incremental planning, and optional subprocesses share predictable CLI behavior.
 
 ## Contained building blocks
 
-- `contractledger.cli` parses commands, resolves the working-directory project root, and coordinates operations.
-- `contractledger.model` carries structured findings, export identities, signatures, declaration categories, and results.
-- `contractledger.view` renders the human dashboard separately from JSON.
+- `contractledger.cli` parses commands, resolves the working-directory project root, and coordinates analysis, baseline, test, and verification operations.
+- `contractledger.model` carries structured findings, export identities, signatures, declaration categories, and scan results.
+- `contractledger.view` renders the human dashboard separately from JSON and includes effect inventory and evidence freshness summaries.
 
 ## Important interfaces
 
-The CLI offers aggregate scan summaries, symbol details, public and declaration-focused filters, focused export and signature inspection, and non-executing verifier preflight. Machine clients consume structured output and exit status rather than dashboard text. Pure-only verification is opt-in and selects declarations marked pure; that metadata is not a safety guarantee.
+The CLI offers scan summaries, symbol details, public and declaration-focused filters, focused export and signature inspection, non-executing verifier preflight, effects inventory/check/graph/runtime commands, conservative impact planning, and full/learn/changed pytest modes. Machine clients consume versioned structured output and exit status rather than dashboard text. Existing checks and baseline behavior remain separate from best-effort effect reports. Incremental and runtime commands preserve pytest status and explain fallback or incomplete evidence. Pure-only verification remains opt-in; its metadata is not a safety guarantee.
 
 ## Whitebox Source discovery and declaration checks
 
@@ -429,7 +465,7 @@ The implementation decisions below are recorded as ADRs and linked to the source
 
 ## Use AST parsing without importing inspected modules
 
-**Document version:** 14
+**Document version:** 17
 
 ## Context
 
@@ -450,7 +486,7 @@ Discovery is predictable and avoids target import side effects, but reports synt
 
 ## Preserve manual approval with opt-in managed synchronization
 
-**Document version:** 14
+**Document version:** 17
 
 ## Context
 
@@ -472,7 +508,7 @@ Existing repositories retain manual approval semantics. Managed synchronization 
 
 ## Keep optional verification backends isolated and explicit
 
-**Document version:** 14
+**Document version:** 17
 
 ## Context
 
@@ -494,7 +530,7 @@ The native dependency footprint remains small. Users install only the tools they
 
 ## Separate machine-readable output from the human dashboard
 
-**Document version:** 14
+**Document version:** 17
 
 ## Context
 

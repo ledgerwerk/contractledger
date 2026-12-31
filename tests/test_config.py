@@ -27,6 +27,7 @@ class ConfigTests(unittest.TestCase):
         self.assertEqual(config.effects_mode, "warn")
         self.assertEqual(config.effects_vocabulary, "standard")
         self.assertEqual(config.effects_allow, ())
+        self.assertFalse(config.effects_require_declarations)
         self.assertEqual(config.format_line_length, "auto")
         self.assertFalse(config.format_strict)
         self.assertIsNone(config.ruff_config_path)
@@ -56,6 +57,7 @@ crosshair_timeout = 4
 mode = "strict"
 vocabulary = "standard"
 allow = ["project-specific-effect"]
+require_declarations = true
 """,
                 encoding="utf-8",
             )
@@ -75,6 +77,7 @@ allow = ["project-specific-effect"]
         self.assertEqual(config.effects_mode, "strict")
         self.assertEqual(config.effects_vocabulary, "standard")
         self.assertEqual(config.effects_allow, ("project-specific-effect",))
+        self.assertTrue(config.effects_require_declarations)
 
     def test_explicit_baseline_modes_are_loaded(self):
         for mode in ("manual", "managed"):
@@ -188,6 +191,7 @@ protect_signatures = 1
             ('vocabulary = "custom"', "effects.vocabulary"),
             ('allow = "project-effect"', "effects.allow"),
             ('allow = ["bad_name"]', "lowercase kebab-case"),
+            ('require_declarations = "yes"', "effects.require_declarations"),
         ]
         with tempfile.TemporaryDirectory() as td:
             root = Path(td)

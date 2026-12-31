@@ -34,6 +34,40 @@ jobs:
       env:
         PYTHONFAULTHANDLER: "1"
       run: python -X faulthandler -m pytest -vv
+  minimal-incremental-fallback:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        env:
+          GIT_DEFAULT_HASH: sha256
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - name: Install only pytest and the base package
+        run: |
+          python -m pip install pytest
+          python -m pip install -e .
+      - name: Verify changed mode falls back without optional plugins
+        run: python -m contractledger test --changed
+  incremental:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        env:
+          GIT_DEFAULT_HASH: sha256
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - name: Install development, verification and incremental extras
+        run: python -m pip install -e '.[dev,verify,verification,incremental,release]' pydantic
+      - name: Build a single wheel for the package smoke test
+        run: python -m build --wheel
+      - name: Exercise full testmon learning with coverage contexts
+        env:
+          CONTRACTLEDGER_DIST_DIR: dist
+        run: python -m contractledger test --learn
   test:
     runs-on: ubuntu-latest
     steps:
@@ -45,14 +79,22 @@ jobs:
           python-version: "3.12"
           cache: pip
       - name: Install development and verification tools
-        run: python -m pip install -e '.[dev,verify,verification,docs,release]' pydantic
+        run: python -m pip install -e '.[dev,verify,verification,docs,release]' pydantic pre-commit
+      - name: Run pre-commit hooks
+        run: pre-commit run --all-files
       - name: Build source distribution and wheel
         run: python -m build
       - name: Check release artifacts
         run: twine check dist/*
+      - name: Smoke-test wheel install in a clean environment
+        env:
+          CONTRACTLEDGER_DIST_DIR: dist
+        run: python -m pytest tests/test_packaging.py
       - name: Build documentation
         run: python -m sphinx -W -b html docs docs/_build/html
       - name: Run tests
+        env:
+          CONTRACTLEDGER_DIST_DIR: dist
         run: python -m pytest
       - name: Check ContractLedger contract formatting
         run: contractledger format --check

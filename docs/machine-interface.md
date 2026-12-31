@@ -95,7 +95,42 @@ An unknown symbol has `ok: false`, a structured `unknown-symbol` finding, and ex
 
 `status --json` reports coverage, validation findings, public surface mode, and repository-wide baseline state. It includes a `quality_audit` object with non-blocking counts such as classes without invariants, effects-only declarations, public API functions without behavior, and postconditions without `__return__`. Audit counts do not affect `ok` or the command exit status.
 
+The response also includes `effect_analysis` (policy, counts of inferred effect edges and unresolved symbol pairs, finding count, and latest observed event count) and `incremental_evidence` (`status` and invalidation `reasons`). Evidence status is `missing`, `incomplete`, `stale`, or `fresh`. These summaries are observational and do not alter `ok` or baseline status.
+
 ## Verification preflight and condition evidence
+
+## Effect reports
+
+`effects scan --json` and `effects check --json` emit schema-1 `EffectReport` objects with `policy`, `registry_version`, `registry_fingerprint`, `ok`, sorted `symbols`, and sorted `findings`. Each symbol distinguishes `declared`, `inferred`, and `unresolved` effects and may contain deterministic `witnesses`. A finding contains a stable code, severity, relative path and line, symbol, declaration and inferred sets, evidence kind, call chain, and remediation. `scan` uses inventory policy. `check` uses audit policy unless `--strict` or `[effects].mode = "strict"` selects strict policy.
+
+```json
+{
+  "schema_version": 1,
+  "policy": "audit",
+  "registry_version": 1,
+  "ok": true,
+  "symbols": [
+    {
+      "symbol": "app:load_text#function:0",
+      "declared": ["filesystem-read"],
+      "inferred": ["filesystem-read"],
+      "unresolved": [],
+      "witnesses": []
+    }
+  ],
+  "findings": []
+}
+```
+
+`effects graph --json` wraps the graph and effect report as `graph` and `effects`. Its root is rendered as `.` and source paths are repository-relative. `effects verify --json` includes `pytest_exit_status`, a `runtime` report, and `runtime_findings`. Pytest stdout and stderr are sent to stderr so stdout remains one JSON value. Runtime events contain effect category, event type, test ID, relative source location, uncertainty, and an aggregate count, not event arguments. Strict verification can return 1 for static/runtime effect findings or incomplete attribution; a nonzero pytest status is preserved.
+
+## Impact and incremental state
+
+`impact --json` emits a schema-1 plan with `base_commit`, changed and impacted symbol lists, selected pytest node IDs, selection reasons, unresolved edges, `evidence_quality`, `full_run_required`, and `fallback_reasons`. `selected_tests` can be empty when a full run is required; that is not a successful no-tests plan. Callers must inspect `full_run_required` and the reasons.
+
+`test --all`, `test --learn`, and `test --changed` forward pytest's exit status. Fallback and evidence status are printed on stderr. A completed pytest run does not mean evidence is complete: learning requires full selection and usable per-test coverage contexts. If optional pytest-cov is unavailable, the run can pass while evidence remains incomplete. The runner reports this and changed selection falls back to the full suite.
+
+`verify --changed --base REF --json` retains the ordinary condition-level schema-2 report and adds a `cache` object with enabled state, hits, misses, and an optional warning. Only passing reports are eligible for reuse. Fallback or force-full verification disables cache reuse for that run.
 
 `verify PATH --plan --json` reports `eligible`, `skipped`, and `clause_less` records and counts. Eligible symbols have behavior clauses and exactly the declared effect `pure`. Skipped behavior declarations either have non-pure effects or no effects declaration. The plan reads source through AST discovery, does not import inspected modules, and does not invoke CrossHair. This preflight retains `schema_version: 1`.
 

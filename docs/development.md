@@ -8,6 +8,12 @@ python -m pip install -e '.[dev,verify,docs,release]'
 
 Install `pre-commit` separately when you want to run the repository hooks locally. The hook environment must also have the editable `contractledger` command available.
 
+The optional testmon and coverage integrations can be added when exercising incremental selection:
+
+```bash
+python -m pip install -e '.[incremental]'
+```
+
 ## Checks
 
 ```bash
@@ -17,6 +23,7 @@ ruff check .
 ruff format --check .
 basedpyright contractledger
 contractledger scan --summary --json
+contractledger effects scan --json
 contractledger check --json
 contractledger baseline diff --json
 pre-commit run --all-files

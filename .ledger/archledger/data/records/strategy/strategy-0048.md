@@ -7,11 +7,12 @@ title: Separate machine JSON from the human dashboard
 status: accepted
 section: solution_strategy
 order: 50
-version: 8
+version: 9
 drivers:
   - quality-0018
   - quality-0022
-constraints: []
+constraints:
+  - constraint-0083
 related_adrs:
   - adr-0080
 body_format: markdown

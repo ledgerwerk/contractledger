@@ -7,10 +7,12 @@ import math
 import os
 import shutil
 import sys
+import uuid
 from pathlib import Path
-from typing import Any
+from typing import Any, cast
 
 from . import __version__
+from .analysis import AnalysisGraph, SymbolRecord, analyze_project, detect_changes
 from .baseline import BASELINE_PATH, BaselineError, write_snapshot
 from .baseline import _load_supported as load_baseline  # pyright: ignore[reportPrivateUsage]
 from .baseline import accept as accept_baseline
@@ -18,6 +20,8 @@ from .baseline import diff as diff_baseline
 from .checks import validate
 from .config import Config, ConfigError, init_config, load_config
 from .contracts import discover
+from .effect_analysis import EffectReport, Policy, analyze_effects
+from .evidence import evidence_freshness
 from .formatting import (
     FormatDiagnostic,
     FormatFilePlan,
@@ -25,10 +29,23 @@ from .formatting import (
     plan_format_file,
     write_format_file,
 )
+from .impact import plan_impact
 from .model import BaselineDiff, Finding, ScanResult, SymbolContract
 from .runners import run_basedpyright, run_crosshair
+from .runtime import latest_runtime_report
+from .testing import run_observed_pytest, run_pytest
 from .verification import verify_symbols
+from .verification_cache import verify_with_cache
 from .view import DashboardData, render_dashboard
+
+
+def _as_json_object(value: object) -> dict[str, Any] | None:
+    if not isinstance(value, dict):
+        return None
+    typed_value = cast(dict[object, object], value)
+    if all(isinstance(key, str) for key in typed_value):
+        return cast(dict[str, Any], typed_value)
+    return None
 
 
 def _positive_int(value: str) -> int:
@@ -284,6 +301,222 @@ def cmd_check(args: argparse.Namespace) -> int:
     return 0 if not errors else 1
 
 
+def _effect_policy(config: Config, strict: bool = False) -> Policy:
+    return "strict" if strict or config.effects_mode == "strict" else "audit"
+
+
+def _effect_report(
+    root: Path, config: Config, policy: Policy
+) -> tuple[AnalysisGraph, EffectReport]:
+    graph = analyze_project(root)
+    report = analyze_effects(
+        graph,
+        policy=policy,
+        require_declarations=config.effects_require_declarations,
+        allowed_effects=config.effects_allow,
+    )
+    return graph, report
+
+
+def cmd_effects_scan(args: argparse.Namespace) -> int:
+    root = _root()
+    config = load_config(root)
+    _, report = _effect_report(root, config, "inventory")
+    if args.json:
+        _json(report.to_dict())
+    else:
+        print(report.render())
+    return 0
+
+
+def cmd_effects_check(args: argparse.Namespace) -> int:
+    root = _root()
+    config = load_config(root)
+    _, report = _effect_report(root, config, _effect_policy(config, args.strict))
+    if args.json:
+        _json(report.to_dict())
+    else:
+        print(report.render())
+    return 0 if report.ok else 1
+
+
+def cmd_effects_graph(args: argparse.Namespace) -> int:
+    root = _root()
+    config = load_config(root)
+    graph, report = _effect_report(root, config, "inventory")
+    graph_data = graph.to_dict()
+    graph_data["root"] = "."
+    payload = {"schema_version": 1, "graph": graph_data, "effects": report.to_dict()}
+    if args.json:
+        _json(payload)
+    else:
+        print(f"Effect graph: {len(graph.symbols)} symbols, {len(graph.edges)} edges")
+        print(report.render())
+        for edge in graph.edges[:40]:
+            print(f"  {edge.caller} --{edge.kind}/{edge.confidence}--> {edge.target}")
+        if len(graph.edges) > 40:
+            print(f"  ... {len(graph.edges) - 40} additional edges omitted")
+    return 0
+
+
+def _runtime_findings(
+    graph: AnalysisGraph, runtime_report: dict[str, Any], policy: Policy
+) -> tuple[list[dict[str, object]], bool]:
+    records_by_path: dict[str, list[SymbolRecord]] = {}
+    for record in graph.symbols:
+        records_by_path.setdefault(record.span.path, []).append(record)
+    findings: list[dict[str, Any]] = []
+    attribution_complete = True
+    events = runtime_report.get("events", [])
+    if not isinstance(events, list):
+        return findings, False
+    for raw_event in cast(list[object], events):
+        event = _as_json_object(raw_event)
+        if event is None:
+            attribution_complete = False
+            continue
+        source = _as_json_object(event.get("source"))
+        if source is None:
+            attribution_complete = False
+            event["symbol"] = None
+            continue
+        path = source.get("path")
+        line = source.get("line")
+        if not isinstance(path, str) or not isinstance(line, int):
+            attribution_complete = False
+            event["symbol"] = None
+            continue
+        candidates = [
+            record
+            for record in records_by_path.get(path, [])
+            if record.span.start_line <= line <= record.span.end_line
+        ]
+        if not candidates:
+            attribution_complete = False
+            event["symbol"] = None
+            event["symbol_attribution"] = "unknown"
+            continue
+        symbol = min(
+            candidates,
+            key=lambda record: (
+                record.span.end_line - record.span.start_line,
+                record.id.value,
+            ),
+        )
+        event["symbol"] = symbol.id.value
+        event["declared"] = list(symbol.declaration)
+        event["declaration_status"] = "declared" if symbol.declaration else "missing"
+        effect = event.get("effect")
+        allowed = set(symbol.declaration) - {"pure"}
+        if symbol.declaration and isinstance(effect, str) and effect not in allowed:
+            findings.append(
+                {
+                    "code": "CL-EFFECT-004",
+                    "level": "error" if policy == "strict" else "warning",
+                    "symbol": symbol.id.value,
+                    "path": path,
+                    "line": line,
+                    "test_id": event.get("test_id"),
+                    "effect": effect,
+                    "declared": list(symbol.declaration),
+                    "event_type": event.get("event_type"),
+                    "message": f"observed effect {effect} is outside the declared upper bound",
+                    "remediation": "Remove the operation or request explicit contract approval.",
+                }
+            )
+    findings.sort(
+        key=lambda item: (
+            str(item["path"]),
+            int(item["line"]),
+            str(item["symbol"]),
+            str(item["effect"]),
+        )
+    )
+    return findings, attribution_complete
+
+
+def cmd_effects_verify(args: argparse.Namespace) -> int:
+    root = _root()
+    config = load_config(root)
+    policy = _effect_policy(config, args.strict)
+    graph, static_report = _effect_report(root, config, policy)
+    pytest_args = tuple(args.pytest_args)
+    if pytest_args and pytest_args[0] == "--":
+        pytest_args = pytest_args[1:]
+    report_path = root / ".ledger/contractledger/runs" / f"runtime-{uuid.uuid4().hex}.json"
+    pytest_status, stdout, stderr = run_observed_pytest(root, pytest_args, report_path)
+    if args.json:
+        if stdout:
+            print(stdout, file=sys.stderr, end="")
+        if stderr:
+            print(stderr, file=sys.stderr, end="")
+    else:
+        if stdout:
+            print(stdout, end="")
+        if stderr:
+            print(stderr, file=sys.stderr, end="")
+    try:
+        runtime_value = json.loads(report_path.read_text(encoding="utf-8"))
+    except (OSError, UnicodeError, json.JSONDecodeError):
+        runtime_value = None
+    runtime_report: dict[str, Any] | None = _as_json_object(runtime_value)
+    if runtime_report is None or runtime_report.get("schema_version") != 1:
+        runtime_report = {
+            "schema_version": 1,
+            "complete": False,
+            "pytest_exit_status": pytest_status,
+            "overflow": False,
+            "unattributed_events": 0,
+            "infrastructure_events": 0,
+            "events": [],
+            "error": "runtime report is missing or invalid",
+        }
+    runtime_findings, symbol_attribution_complete = _runtime_findings(graph, runtime_report, policy)
+    runtime_report["symbol_attribution_complete"] = symbol_attribution_complete
+    complete = runtime_report.get("complete") is True and symbol_attribution_complete
+    if policy == "strict" and not complete:
+        runtime_findings.append(
+            {
+                "code": "CL-EFFECT-005",
+                "effect": "runtime-observation",
+                "message": "Strict verification requires complete, attributable runtime evidence.",
+            }
+        )
+    ok = (
+        pytest_status == 0
+        and static_report.ok
+        and not runtime_findings
+        and (policy != "strict" or complete)
+    )
+    payload: dict[str, object] = {
+        "schema_version": 1,
+        "ok": ok,
+        "policy": policy,
+        "pytest_exit_status": pytest_status,
+        "static": static_report.to_dict(),
+        "runtime": runtime_report,
+        "runtime_findings": runtime_findings,
+    }
+    if args.json:
+        _json(payload)
+    else:
+        print(
+            "Runtime observation: "
+            f"{len(cast(list[object], runtime_report.get('events', [])))} event group(s), "
+            f"{'complete' if complete else 'incomplete'}"
+        )
+        print(static_report.render())
+        for finding in runtime_findings:
+            level = str(finding.get("level", "error")).upper()
+            path = finding.get("path", "")
+            line = finding.get("line", "")
+            symbol = finding.get("symbol", "")
+            print(f"{level} {finding['code']} {path}:{line} {symbol}: {finding['message']}")
+    if pytest_status != 0:
+        return pytest_status
+    return 1 if policy == "strict" and not ok else 0
+
+
 def cmd_inspect(args: argparse.Namespace) -> int:
     _, _, result = _scan(None)
     if not result.ok:
@@ -363,6 +596,28 @@ def cmd_inspect(args: argparse.Namespace) -> int:
 
 def _status_data(path: str | None) -> tuple[dict[str, object], DashboardData]:
     root, config, target_result = _scan(path)
+    analysis_graph = analyze_project(root)
+    effect_policy = _effect_policy(config)
+    effect_report = analyze_effects(
+        analysis_graph,
+        policy=effect_policy,
+        require_declarations=config.effects_require_declarations,
+        allowed_effects=config.effects_allow,
+    )
+    evidence_status, evidence_reasons = evidence_freshness(root, analysis_graph)
+    runtime_report = latest_runtime_report(root)
+    observed_events: int | None = None
+    if runtime_report is not None:
+        events = runtime_report.get("events")
+        if isinstance(events, list):
+            observed_events = 0
+            for raw_event in cast(list[object], events):
+                event = _as_json_object(raw_event)
+                if event is None:
+                    continue
+                count = event.get("count", 1)
+                if isinstance(count, int):
+                    observed_events += count
     full_result = target_result if _target(path) == root else discover(root, root, config)
     findings = list(dict.fromkeys((*target_result.findings, *full_result.findings)))
     validation_result = full_result if config.public_mode == "exports" else target_result
@@ -512,6 +767,17 @@ def _status_data(path: str | None) -> tuple[dict[str, object], DashboardData]:
         "validation_errors": sum(finding.level == "error" for finding in findings),
         "validation_warnings": sum(finding.level == "warning" for finding in findings),
         "findings": [finding.to_dict() for finding in findings],
+        "effect_analysis": {
+            "policy": effect_report.policy,
+            "inferred_effects": sum(len(symbol.inferred) for symbol in effect_report.symbols),
+            "unresolved_pairs": sum(len(symbol.unresolved) for symbol in effect_report.symbols),
+            "findings": len(effect_report.findings),
+            "observed_events": observed_events,
+        },
+        "incremental_evidence": {
+            "status": evidence_status,
+            "reasons": list(evidence_reasons),
+        },
         "baseline_present": baseline is not None,
         "baseline_scope": "repository",
         "baseline_mode": config.baseline_mode,
@@ -544,6 +810,11 @@ def _status_data(path: str | None) -> tuple[dict[str, object], DashboardData]:
         public_effects_only=len(public_effects_only),
         public_api_functions_without_behavior=public_api_functions_without_behavior,
         public_postconditions_without_return=public_postconditions_without_return,
+        inferred_effects=sum(len(symbol.inferred) for symbol in effect_report.symbols),
+        effect_unknowns=sum(len(symbol.unresolved) for symbol in effect_report.symbols),
+        effect_findings=len(effect_report.findings),
+        observed_effects=observed_events,
+        incremental_evidence=evidence_status,
     )
     return data, dashboard
 
@@ -883,6 +1154,44 @@ def _cmd_verify_report(args: argparse.Namespace) -> int:
         if pure_only
         else [symbol for symbol in result.symbols if symbol.has_behavior_contract]
     )
+    changed_requested = getattr(args, "changed", False)
+    incremental_graph = analyze_project(root) if changed_requested else None
+    change_set = (
+        detect_changes(root, getattr(args, "base", "HEAD"), current_graph=incremental_graph)
+        if incremental_graph is not None
+        else None
+    )
+    force_full = bool(change_set and change_set.full_run_required)
+    incremental_fallback_reasons = list(change_set.fallback_reasons) if change_set else []
+    impacted_ids: set[str] = set(change_set.impacted_symbols) if change_set else set()
+    if incremental_graph is not None and not force_full:
+        unresolved_impact = any(
+            edge.caller in impacted_ids
+            and edge.dependency is None
+            and edge.kind in {"call", "unresolved"}
+            for edge in incremental_graph.edges
+        )
+        if unresolved_impact:
+            force_full = True
+            incremental_fallback_reasons.append("Impacted symbols have unresolved dependencies")
+    if force_full and not incremental_fallback_reasons:
+        incremental_fallback_reasons.append(
+            "Change mapping requires conservative full verification"
+        )
+    if change_set is not None and incremental_graph is not None and not force_full:
+        impacted_ids = set(change_set.impacted_symbols)
+        impacted_contracts = {
+            (record.span.path, record.id.qualified_name)
+            for record in incremental_graph.symbols
+            if record.id.value in impacted_ids
+        }
+        affected = [
+            symbol
+            for symbol in selected_symbols
+            if (symbol.path, symbol.qualname) in impacted_contracts
+        ]
+        if affected:
+            selected_symbols = affected
     skipped = list(preflight["skipped"])
     skipped.extend(preflight["clause_less"])
     timeout = args.timeout if args.timeout is not None else config.crosshair_timeout
@@ -891,19 +1200,44 @@ def _cmd_verify_report(args: argparse.Namespace) -> int:
     if total_timeout is None:
         condition_count = sum(len(symbol.clauses) for symbol in selected_symbols)
         total_timeout = max(float(timeout) * max(condition_count, 1) + 5.0, 5.0)
-    report, status = verify_symbols(
-        root,
-        selected_symbols,
-        target_label=args.path,
-        backend_names=backend_names,
-        selection=selection,
-        timeout=timeout,
-        total_timeout=total_timeout,
-        policy=policy,
-        min_valid_examples=min_valid_examples,
-        strategy_modules=tuple(getattr(args, "strategy_modules", [])),
-        skipped=skipped,
-    )
+    if changed_requested and incremental_graph is not None:
+        report, status = verify_with_cache(
+            root,
+            selected_symbols,
+            incremental_graph,
+            target_label=args.path,
+            backend_names=backend_names,
+            selection=selection,
+            timeout=timeout,
+            total_timeout=total_timeout,
+            policy=policy,
+            min_valid_examples=min_valid_examples,
+            strategy_modules=tuple(getattr(args, "strategy_modules", [])),
+            skipped=skipped,
+            force_full=force_full,
+        )
+        report["incremental"] = {
+            "requested": True,
+            "base": getattr(args, "base", "HEAD"),
+            "changes": change_set.to_dict() if change_set is not None else None,
+            "full_run_required": force_full,
+            "fallback_reasons": incremental_fallback_reasons,
+            "selected_contracts": [symbol.symbol for symbol in selected_symbols],
+        }
+    else:
+        report, status = verify_symbols(
+            root,
+            selected_symbols,
+            target_label=args.path,
+            backend_names=backend_names,
+            selection=selection,
+            timeout=timeout,
+            total_timeout=total_timeout,
+            policy=policy,
+            min_valid_examples=min_valid_examples,
+            strategy_modules=tuple(getattr(args, "strategy_modules", [])),
+            skipped=skipped,
+        )
     report["findings"] = []
     report["pure_only"] = pure_only
     if getattr(args, "json", False):
@@ -935,6 +1269,7 @@ def cmd_verify(args: argparse.Namespace) -> int:
         or getattr(args, "policy", None)
         or getattr(args, "total_timeout", None)
         or getattr(args, "strategy_modules", [])
+        or getattr(args, "changed", False)
         or getattr(args, "min_valid_examples", 100) != 100
     )
     if not plan_requested and structured:
@@ -1234,7 +1569,8 @@ def cmd_capabilities(args: argparse.Namespace) -> int:
         "contract_formatting": True,
         "class_invariants": True,
         "effects_metadata": True,
-        "effect_inference": False,
+        "effect_inference": "best_effort_ast",
+        "runtime_effect_observation": True,
         "baseline_protection": True,
         "managed_baseline": True,
         "baseline_scope": "repository",
@@ -1243,7 +1579,10 @@ def cmd_capabilities(args: argparse.Namespace) -> int:
         "basedpyright": "external_optional",
         "json": True,
         "terminal_dashboard": True,
-        "incremental_dependency_graph": False,
+        "impact_planner": True,
+        "incremental_dependency_graph": True,
+        "incremental_pytest_backend": "optional_pytest_testmon",
+        "incremental_contract_verification": True,
     }
     data = {"schema_version": 1, "ok": True, "capabilities": capabilities}
     if args.json:
@@ -1252,6 +1591,38 @@ def cmd_capabilities(args: argparse.Namespace) -> int:
         for key, value in capabilities.items():
             print(f"{key}: {value}")
     return 0
+
+
+def cmd_impact(args: argparse.Namespace) -> int:
+    plan = plan_impact(_root(), args.base)
+    if args.json:
+        _json(plan.to_dict())
+        return 0
+    print(f"Base commit: {plan.base_commit or '<unavailable>'}")
+    print(f"Evidence quality: {plan.evidence_quality}")
+    if plan.full_run_required:
+        print("Full suite required.")
+        for reason in plan.fallback_reasons:
+            print(f"  - {reason}")
+    else:
+        print("Planned tests:")
+        for nodeid, reasons in plan.test_reasons:
+            print(f"  {nodeid}: {', '.join(reasons)}")
+    return 0
+
+
+def cmd_test(args: argparse.Namespace) -> int:
+    pytest_args = tuple(args.pytest_args)
+    if pytest_args and pytest_args[0] == "--":
+        pytest_args = pytest_args[1:]
+    status, execution = run_pytest(_root(), args.mode, pytest_args, base=args.base)
+    if execution.error:
+        print(f"ERROR {execution.error}", file=sys.stderr)
+    if execution.fallback_reason:
+        print(f"FALLBACK {execution.fallback_reason}", file=sys.stderr)
+    if execution.evidence_status:
+        print(f"EVIDENCE {execution.evidence_status}", file=sys.stderr)
+    return status
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -1279,6 +1650,41 @@ def build_parser() -> argparse.ArgumentParser:
                 "--effects", action="store_true", help="select symbols with effects metadata"
             )
         p.set_defaults(func=func)
+    p = sub.add_parser("impact", help="explain conservative test impact for a Git base")
+    p.add_argument("--base", default="HEAD", help="Git base ref (default: HEAD)")
+    p.add_argument("--json", action="store_true")
+    p.set_defaults(func=cmd_impact)
+    effects = sub.add_parser("effects", help="inventory, check, graph, or observe effects")
+    effect_sub = effects.add_subparsers(dest="effects_command", required=True)
+    for name, func in (
+        ("scan", cmd_effects_scan),
+        ("check", cmd_effects_check),
+        ("graph", cmd_effects_graph),
+    ):
+        effect_command = effect_sub.add_parser(name)
+        effect_command.add_argument("--json", action="store_true")
+        if name == "check":
+            effect_command.add_argument("--strict", action="store_true")
+        effect_command.set_defaults(func=func)
+    effect_command = effect_sub.add_parser("verify")
+    effect_command.add_argument("--strict", action="store_true")
+    effect_command.add_argument("--json", action="store_true")
+    effect_command.add_argument(
+        "pytest_args", nargs=argparse.REMAINDER, help="arguments forwarded to pytest after --"
+    )
+    effect_command.set_defaults(func=cmd_effects_verify)
+    p = sub.add_parser("test", help="run pytest with full, learning, or testmon-selected execution")
+    test_mode = p.add_mutually_exclusive_group(required=True)
+    test_mode.add_argument("--all", action="store_const", const="all", dest="mode")
+    test_mode.add_argument("--learn", action="store_const", const="learn", dest="mode")
+    test_mode.add_argument("--changed", action="store_const", const="changed", dest="mode")
+    p.add_argument("--base", default="HEAD", help="Git base ref for --changed (default: HEAD)")
+    p.add_argument(
+        "pytest_args",
+        nargs=argparse.REMAINDER,
+        help="arguments forwarded to pytest after --",
+    )
+    p.set_defaults(func=cmd_test)
     p = sub.add_parser("format", help="check, diff, or safely write contract formatting")
     p.add_argument("paths", nargs="*", help="Python files or directories to format")
     format_mode = p.add_mutually_exclusive_group()
@@ -1309,6 +1715,10 @@ def build_parser() -> argparse.ArgumentParser:
     p.set_defaults(func=cmd_inspect)
     p = sub.add_parser("verify")
     p.add_argument("path", nargs="?", default=".")
+    p.add_argument(
+        "--changed", action="store_true", help="reuse passing evidence for unaffected symbols"
+    )
+    p.add_argument("--base", default="HEAD", help="Git base ref for --changed (default: HEAD)")
     p.add_argument(
         "--timeout",
         type=_positive_int,

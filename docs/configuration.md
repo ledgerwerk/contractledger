@@ -27,6 +27,7 @@ protect_signatures = false
 mode = "warn"
 vocabulary = "standard"
 allow = []
+require_declarations = false
 
 [formatting]
 line_length = "auto"
@@ -62,7 +63,9 @@ A boolean controlling whether public callable signatures are stored and checked 
 
 ## `[effects]`
 
-`mode` is `warn` (default) or `strict`. Unknown and noncanonical effect names warn or fail validation accordingly. `vocabulary` currently accepts `standard`; `allow` is a list of project-specific kebab-case additions. This validates declared names, not runtime behavior. Direct AST purity checks are conservative and incomplete.
+`mode` is `warn` (default) or `strict`. Unknown and noncanonical effect names warn or fail validation accordingly. `vocabulary` currently accepts `standard`; `allow` is a list of project-specific lowercase kebab-case additions. This validates declared names, not runtime behavior. Direct AST purity checks remain conservative and incomplete.
+
+`require_declarations` is a boolean, defaulting to `false`. When enabled, static effect analysis reports symbols without an explicit `Effects:` declaration. Missing declarations remain distinct from an explicit `pure` declaration. This setting does not change baseline approval or automatically edit contracts.
 
 ## `[formatting]`
 

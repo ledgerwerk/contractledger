@@ -60,7 +60,7 @@ The standard vocabulary also includes `filesystem-read`, `filesystem-write`, `ne
 
 `[effects].mode` selects `warn` (the default) or `strict` handling for unknown and noncanonical names. Projects can add kebab-case names with `[effects].allow`. Aliases such as `random` and `process_exec` are reported as noncanonical and should be replaced by their canonical names. `pure` cannot be combined with another effect.
 
-Effects remain declaration metadata. ContractLedger does not infer a complete effect set or enforce declared effects. It reports only conservative contradictions supported by direct AST evidence, such as a pure method mutating `self` or a pure function writing a global. Selected known effectful calls produce warnings. These checks are not a sandbox and do not prove purity. Effects are independently represented in baseline records.
+Effects remain declaration metadata in existing contract and baseline checks. The separate `effects scan/check/graph` commands perform best-effort AST inference and transitive propagation over a versioned registry; they report known effects and unresolved sites without importing target modules. This is not complete effect inference. The existing direct AST purity checks remain conservative, and runtime audit observation covers only supported events. Neither static nor runtime reports are a sandbox or proof of purity. See [Effect-aware and incremental verification](effect-aware-verification.md) for the analysis model and limits.
 
 ## Validation and findings
 

@@ -21,6 +21,7 @@ Review declarations before running `contractledger baseline accept`.
 - [Contract language](contracts.md)
 - [Contract formatting](formatting.md)
 - [CLI reference](cli.md)
+- [Effect-aware and incremental verification](effect-aware-verification.md)
 - [Machine interface](machine-interface.md)
 - [Approved baselines](baselines.md)
 - [Agent workflow](agent-workflow.md)
@@ -36,6 +37,7 @@ contracts
 formatting
 configuration
 cli
+effect-aware-verification
 baselines
 verification
 verification-migration

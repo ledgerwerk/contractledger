@@ -44,6 +44,7 @@ protect_signatures = false
 mode = "warn"
 vocabulary = "standard"
 allow = []
+require_declarations = false
 
 [baseline]
 mode = "manual"
@@ -82,6 +83,7 @@ class Config:
     effects_mode: EffectsMode = "warn"
     effects_vocabulary: EffectsVocabulary = "standard"
     effects_allow: tuple[str, ...] = ()
+    effects_require_declarations: bool = False
 
     format_line_length: FormatLineLength = "auto"
     format_strict: bool = False
@@ -112,10 +114,11 @@ def init_config(root: Path) -> Path:
 
 def _effect_settings(
     effects: dict[str, Any],
-) -> tuple[EffectsMode, EffectsVocabulary, tuple[str, ...]]:
+) -> tuple[EffectsMode, EffectsVocabulary, tuple[str, ...], bool]:
     mode: object = effects.get("mode", "warn")
     vocabulary: object = effects.get("vocabulary", "standard")
     allow_value: object = effects.get("allow", [])
+    require_declarations_value: object = effects.get("require_declarations", False)
     if not isinstance(mode, str) or mode not in ("strict", "warn"):
         raise ConfigError("effects.mode must be either 'strict' or 'warn'")
     if vocabulary != "standard":
@@ -124,10 +127,12 @@ def _effect_settings(
         isinstance(item, str) for item in cast(list[object], allow_value)
     ):
         raise ConfigError("effects.allow must be a list of strings")
+    if not isinstance(require_declarations_value, bool):
+        raise ConfigError("effects.require_declarations must be a boolean")
     allow = cast(list[str], allow_value)
     if any(re.fullmatch(r"[a-z][a-z0-9]*(?:-[a-z0-9]+)*", item) is None for item in allow):
         raise ConfigError("effects.allow names must use lowercase kebab-case")
-    return mode, "standard", tuple(allow)
+    return mode, "standard", tuple(allow), require_declarations_value
 
 
 def _formatting_settings(
@@ -209,7 +214,9 @@ def load_config(root: Path) -> Config:
     baseline = cast(dict[str, Any], baseline_value)
     effects = cast(dict[str, Any], effects_value)
     formatting = cast(dict[str, Any], formatting_value)
-    effects_mode, effects_vocabulary, effects_allow = _effect_settings(effects)
+    effects_mode, effects_vocabulary, effects_allow, effects_require_declarations = (
+        _effect_settings(effects)
+    )
     format_line_length, format_strict, ruff_config_path = _formatting_settings(formatting)
 
     include_value: object = analysis.get("include", [])
@@ -275,6 +282,7 @@ def load_config(root: Path) -> Config:
         effects_mode=effects_mode,
         effects_vocabulary=effects_vocabulary,
         effects_allow=effects_allow,
+        effects_require_declarations=effects_require_declarations,
         format_line_length=format_line_length,
         format_strict=format_strict,
         ruff_config_path=ruff_config_path,

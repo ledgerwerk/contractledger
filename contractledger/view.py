@@ -51,6 +51,11 @@ class DashboardData:
     public_effects_only: int = 0
     public_api_functions_without_behavior: int = 0
     public_postconditions_without_return: int = 0
+    inferred_effects: int = 0
+    effect_unknowns: int = 0
+    effect_findings: int = 0
+    observed_effects: int | None = None
+    incremental_evidence: str = "missing"
 
 
 class _Palette:
@@ -199,6 +204,21 @@ def render_dashboard(data: DashboardData, *, width: int = 96, color: bool = Fals
         ("Class invariants", data.classes_with_invariants, data.classes),
     ):
         lines.append(_box_line(_coverage_line(label, numerator, denominator), inner))
+    lines.append(_section("Effect inventory and incremental evidence", width))
+    observed = "not run" if data.observed_effects is None else str(data.observed_effects)
+    lines.append(
+        _box_line(
+            f"Inferred effect edges: {data.inferred_effects}    "
+            f"Unresolved symbol pairs: {data.effect_unknowns}    Findings: {data.effect_findings}",
+            inner,
+        )
+    )
+    lines.append(
+        _box_line(
+            f"Observed audit events: {observed}    Test evidence: {data.incremental_evidence}",
+            inner,
+        )
+    )
     lines.append(_section("Quality audit (non-blocking)", width))
     lines.append(
         _box_line(
