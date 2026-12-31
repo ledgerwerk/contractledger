@@ -2,14 +2,14 @@ schema_version: 1
 object_type: commit_audit_sheet
 versioning:
   schema_version: 1
-  revision: 3
+  revision: 6
 release_version: 0.2.0
 git_base_ref: v0.1.3
 git_base_sha: 9adfd3930d8cd68a8179a2ff782f67c71f206dd382051b3448867d8614767db5
 git_head_ref: HEAD
-git_head_sha: cf3112d03ee2604717f91d3dace812fb4e812dd587cb31f11e166ddb96434d34
-git_range: 9adfd3930d8cd68a8179a2ff782f67c71f206dd382051b3448867d8614767db5..cf3112d03ee2604717f91d3dace812fb4e812dd587cb31f11e166ddb96434d34
-commit_count: 2
+git_head_sha: cfe907b162c3ccd4bdc768ff3df59ceb40b719691a2c9c08154116bc1919b63c
+git_range: 9adfd3930d8cd68a8179a2ff782f67c71f206dd382051b3448867d8614767db5..cfe907b162c3ccd4bdc768ff3df59ceb40b719691a2c9c08154116bc1919b63c
+commit_count: 6
 rows:
 - sha: 10e5ae850d161bdb3e2536a5b4bfab414b539baa6e071e40aa6efa44870df622
   source_ref: git:10e5ae850d161bdb3e2536a5b4bfab414b539baa6e071e40aa6efa44870df622
@@ -159,3 +159,145 @@ rows:
   evidence_subject: 'fix: windows failures'
   target_entry_id: entry-0006
   notes: ''
+- sha: 9fc54d5b44af4ab6bdf240fa06ef645212dbe8fe2f30890a4c905adc772f6452
+  source_ref: git:9fc54d5b44af4ab6bdf240fa06ef645212dbe8fe2f30890a4c905adc772f6452
+  short_sha: 9fc54d5
+  changed_paths:
+  - .github/workflows/python-publish.yml
+  - .github/workflows/tests.yml
+  - .ledger/archledger/data/document-state.json
+  - .ledger/archledger/data/profiles/arc42/sections/content-0002.md
+  - .ledger/archledger/data/records/building_blocks/block-0050.md
+  - .ledger/archledger/data/records/building_blocks/block-0051.md
+  - .ledger/archledger/data/records/building_blocks/block-0052.md
+  - .ledger/archledger/data/records/building_blocks/block-0082.md
+  - .ledger/archledger/data/records/constraints/constraint-0029.md
+  - .ledger/archledger/data/records/constraints/constraint-0030.md
+  - .ledger/archledger/data/records/constraints/constraint-0034.md
+  - .ledger/archledger/data/records/decisions/adr-0061.md
+  - .ledger/archledger/data/records/deployment/deploy-0075.md
+  - .ledger/archledger/data/records/quality_goals/quality-0020.md
+  - .ledger/archledger/data/records/requirements/content-0027.md
+  - .ledger/archledger/data/records/strategy/strategy-0049.md
+  - .ledger/archledger/data/source-state.json
+  - .ledger/releaseledger/data/ledgers/main/events/events.jsonl
+  - .ledger/releaseledger/data/ledgers/main/releases/0.1.3/audit/commit-audit.yaml
+  - .ledger/releaseledger/data/ledgers/main/releases/0.1.3/entries/entry-0005.md
+  - .ledger/releaseledger/data/ledgers/main/releases/0.1.3/release.md
+  - .ledger/releaseledger/data/ledgers/main/releases/0.2.0/audit/commit-audit.yaml
+  - .ledger/releaseledger/data/ledgers/main/releases/0.2.0/entries/entry-0001.md
+  - .ledger/releaseledger/data/ledgers/main/releases/0.2.0/entries/entry-0002.md
+  - .ledger/releaseledger/data/ledgers/main/releases/0.2.0/entries/entry-0003.md
+  - .ledger/releaseledger/data/ledgers/main/releases/0.2.0/entries/entry-0004.md
+  - .ledger/releaseledger/data/ledgers/main/releases/0.2.0/entries/entry-0005.md
+  - .ledger/releaseledger/data/ledgers/main/releases/0.2.0/entries/entry-0006.md
+  - .ledger/releaseledger/data/ledgers/main/releases/0.2.0/release.md
+  - .ledger/releaseledger/work/0.2.0/audit-decisions.yaml
+  - .ledger/releaseledger/work/0.2.0/audit.yaml
+  - .ledger/releaseledger/work/0.2.0/entries.yaml
+  - .ledger/releaseledger/work/0.2.0/evidence/10e5ae850d161bdb3e2536a5b4bfab414b539baa6e071e40aa6efa44870df622.patch
+  - .ledger/releaseledger/work/0.2.0/evidence/cf3112d03ee2604717f91d3dace812fb4e812dd587cb31f11e166ddb96434d34.patch
+  - .ledger/releaseledger/work/0.2.0/evidence/manifest.json
+  - .ledger/releaseledger/work/0.2.0/range.json
+  - .pre-commit-config.yaml
+  - .ruff.toml
+  - MANIFEST.in
+  - README.md
+  - contractledger/config.py
+  - docs/architecture.md
+  - docs/changelog.md
+  - docs/effect-aware-verification.md
+  - docs/getting-started.md
+  - docs/release.md
+  - pyproject.toml
+  - tests/test_config.py
+  - tests/test_packaging.py
+  - tests/test_release_artifacts.py
+  - tools/check_release_artifacts.py
+  stats:
+    files_changed: 51
+    insertions: 8119
+    deletions: 277
+  inspected: true
+  inspected_paths:
+  - pyproject.toml
+  - contractledger/config.py
+  - docs/getting-started.md
+  - .github/workflows/python-publish.yml
+  observed_behavior: The package now requires Python 3.11 and uses the standard library
+    TOML parser; release workflows and documentation were updated.
+  public_impact: public
+  decision: accepted
+  stale: false
+  evidence_subject: 'feat: prepare for 0.2.0 release'
+  target_entry_key: python-support
+  target_entry_id: entry-0007
+  notes: Python 3.10 support was removed.
+- sha: 37d2d54807909bc13f5741bd0c2130714bd6d8d77f4e793c9c70ebbaf03a4d48
+  source_ref: git:37d2d54807909bc13f5741bd0c2130714bd6d8d77f4e793c9c70ebbaf03a4d48
+  short_sha: 37d2d54
+  changed_paths:
+  - contractledger/baseline.py
+  - contractledger/signatures.py
+  - docs/baselines.md
+  - tests/test_baseline.py
+  - tests/test_scan_cache.py
+  - tests/test_signatures.py
+  stats:
+    files_changed: 6
+    insertions: 182
+    deletions: 8
+  inspected: true
+  inspected_paths:
+  - contractledger/baseline.py
+  - contractledger/signatures.py
+  - docs/baselines.md
+  - tests/test_baseline.py
+  - tests/test_signatures.py
+  observed_behavior: Schema 3 expression and signature identities normalize AST representations
+    to avoid drift across supported Python versions.
+  public_impact: public
+  decision: accepted
+  stale: false
+  evidence_subject: 'feat: python version dependend ast fix'
+  target_entry_key: baseline-python
+  target_entry_id: entry-0008
+  notes: ''
+- sha: b4a47c8c1228f63bab67f1c9dd1c17cb6c3553ba9a621d4244d8b00edfaaa7c1
+  source_ref: git:b4a47c8c1228f63bab67f1c9dd1c17cb6c3553ba9a621d4244d8b00edfaaa7c1
+  short_sha: b4a47c8
+  changed_paths:
+  - .github/workflows/tests.yml
+  stats:
+    files_changed: 1
+    insertions: 1
+    deletions: 1
+  inspected: true
+  inspected_paths:
+  - .github/workflows/tests.yml
+  observed_behavior: Typechecking installs the optional pytest and coverage dependencies
+    required by analyzed modules.
+  public_impact: internal
+  decision: internal
+  stale: false
+  evidence_subject: 'chore: ci'
+  notes: CI-only correction.
+- sha: cfe907b162c3ccd4bdc768ff3df59ceb40b719691a2c9c08154116bc1919b63c
+  source_ref: git:cfe907b162c3ccd4bdc768ff3df59ceb40b719691a2c9c08154116bc1919b63c
+  short_sha: cfe907b
+  changed_paths:
+  - tests/test_packaging.py
+  stats:
+    files_changed: 1
+    insertions: 1
+    deletions: 1
+  inspected: true
+  inspected_paths:
+  - tests/test_packaging.py
+  observed_behavior: The wheel smoke test resolves the distribution directory before
+    switching its working directory.
+  public_impact: internal
+  decision: internal
+  stale: false
+  evidence_subject: 'fix: path'
+  notes: Test-only correction.
