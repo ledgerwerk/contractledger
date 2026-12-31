@@ -48,7 +48,7 @@ Do not hand-edit this file. ContractLedger checks each fingerprint against its s
 
 ## Schema-3 behavior identity
 
-Schema 3 fingerprints each behavior clause's canonical Python expression AST with source locations omitted. Formatting whitespace and redundant outer parentheses therefore do not change expression identity. This is structural identity, not general logical equivalence: operand order, literal values, and expression structure remain significant. Clause kinds and ordering, signatures, exports, and effects remain separate baseline data.
+Schema 3 fingerprints each behavior clause's canonical Python expression AST with source locations omitted. Formatting whitespace and redundant outer parentheses therefore do not change expression identity. This is structural identity, not general logical equivalence: operand order, literal values, and expression structure remain significant. Clause kinds and ordering, signatures, exports, and effects remain separate baseline data. Canonical identity is also independent of the Python version that wrote the baseline: baselines written on any supported Python compare cleanly on the others.
 
 The formatter never reads or writes baseline files. A cosmetic rewrite can still appear as behavior drift when compared with a schema-1 or schema-2 baseline, because those schemas retain their historical raw-expression identity. Review and handle that drift through the existing explicit approval or managed synchronization lifecycle, never as an automatic formatting side effect.
 

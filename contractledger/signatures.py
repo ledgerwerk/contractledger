@@ -45,10 +45,70 @@ class CallableSignature:
         return asdict(self)
 
 
+def _is_ast_class(name: str) -> bool:
+    candidate = getattr(ast, name, None)
+    return isinstance(candidate, type) and issubclass(candidate, ast.AST)
+
+
+def _render_description(node: ast.expr) -> str | None:
+    """Render an AST dump description or literal in canonical form without empty fields."""
+    if isinstance(node, ast.Constant):
+        return repr(node.value)
+    if isinstance(node, ast.Name) and node.id == "Ellipsis":
+        return "Ellipsis"
+    if isinstance(node, ast.UnaryOp) and isinstance(node.op, ast.USub):
+        operand = node.operand
+        if isinstance(operand, ast.Constant) and isinstance(operand.value, (int, float, complex)):
+            return repr(-operand.value)
+        return None
+    if isinstance(node, (ast.List, ast.Tuple)):
+        items: list[str] = []
+        for element in node.elts:
+            rendered = _render_description(element)
+            if rendered is None:
+                return None
+            items.append(rendered)
+        return "[" + ", ".join(items) + "]"
+    if isinstance(node, ast.Call) and isinstance(node.func, ast.Name) and not node.args:
+        if not _is_ast_class(node.func.id):
+            return None
+        fields: list[str] = []
+        for keyword in node.keywords:
+            if keyword.arg is None:
+                return None
+            rendered = _render_description(keyword.value)
+            if rendered is None:
+                return None
+            if rendered in ("None", "[]"):
+                continue
+            fields.append(f"{keyword.arg}={rendered}")
+        return f"{node.func.id}({', '.join(fields)})"
+    return None
+
+
+def _canonical_identity(text: str) -> str:
+    """Canonical, Python-version-stable identity for expression text or a dump rendering."""
+    try:
+        tree = ast.parse(text, mode="eval")
+    except SyntaxError:
+        return text
+    body = tree.body
+    if (
+        isinstance(body, ast.Call)
+        and isinstance(body.func, ast.Name)
+        and not body.args
+        and _is_ast_class(body.func.id)
+    ):
+        rendered = _render_description(body)
+        if rendered is not None:
+            return rendered
+    return _canonical_identity(ast.dump(tree, include_attributes=False))
+
+
 def _expression(node: ast.expr | None) -> str | None:
     if node is None:
         return None
-    return ast.dump(node, annotate_fields=True, include_attributes=False)
+    return _canonical_identity(ast.dump(node, annotate_fields=True, include_attributes=False))
 
 
 def signature_from_ast(

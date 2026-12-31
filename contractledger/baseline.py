@@ -12,6 +12,7 @@ from typing import Any, cast
 
 from .config import Config, load_config
 from .model import BaselineDiff, ExportContract, SymbolContract
+from .signatures import _canonical_identity  # pyright: ignore[reportPrivateUsage]
 
 BASELINE_PATH = Path(".ledger/contractledger/baseline.json")
 
@@ -53,12 +54,33 @@ def _component(payload: object) -> dict[str, Any]:
     return {"fingerprint": _fingerprint(payload), "payload": payload}
 
 
-def _expression_identity(expression: str) -> str:
+_EXPRESSION_FIELDS = frozenset(
+    {"expression", "annotation", "default", "return_annotation", "decorators"}
+)
+
+
+def _canonical_payload(value: object, *, expressions: bool = False) -> object:
+    if isinstance(value, str):
+        return _canonical_identity(value) if expressions else value
+    if isinstance(value, list):
+        return [
+            _canonical_payload(item, expressions=expressions)
+            for item in cast("list[object]", value)
+        ]
+    if isinstance(value, dict):
+        return {
+            key: _canonical_payload(item, expressions=expressions or key in _EXPRESSION_FIELDS)
+            for key, item in cast("dict[object, object]", value).items()
+        }
+    return value
+
+
+def _source_identity(expression: str) -> str:
     try:
         tree = ast.parse(expression, mode="eval")
     except SyntaxError:
         return expression
-    return ast.dump(tree, include_attributes=False)
+    return _canonical_identity(ast.dump(tree, include_attributes=False))
 
 
 def current_snapshot(
@@ -107,7 +129,7 @@ def _current_snapshot(
                     "expression": (
                         clause.expression
                         if schema_version == 2
-                        else _expression_identity(clause.expression)
+                        else _source_identity(clause.expression)
                     ),
                 }
                 for clause in definition.clauses
@@ -387,6 +409,7 @@ def _snapshot_diff(existing: dict[str, Any], current: dict[str, Any]) -> Baselin
     mode_changed = existing["mode"] != current["mode"]
     protection_changed = existing["protect_signatures"] != current["protect_signatures"]
     is_export_surface = existing["mode"] == "exports" and current["mode"] == "exports"
+    canonical_identity = existing["schema_version"] == 3
     api_added = sorted(new_keys - old_keys) if is_export_surface else []
     api_removed = sorted(old_keys - new_keys) if is_export_surface else []
     api_retargeted: list[str] = []
@@ -410,7 +433,13 @@ def _snapshot_diff(existing: dict[str, Any], current: dict[str, Any]) -> Baselin
             elif (old_component is None) != (new_component is None):
                 changed_symbols.append(identity)
             elif old_component is not None and new_component is not None:
-                if old_component["fingerprint"] != new_component["fingerprint"]:
+                if canonical_identity:
+                    old_fingerprint = _fingerprint(_canonical_payload(old_component["payload"]))
+                    new_fingerprint = _fingerprint(_canonical_payload(new_component["payload"]))
+                else:
+                    old_fingerprint = old_component["fingerprint"]
+                    new_fingerprint = new_component["fingerprint"]
+                if old_fingerprint != new_fingerprint:
                     changed_symbols.append(identity)
 
     changed = sorted(set(api_retargeted + signature_changed + behavior_changed + effects_changed))

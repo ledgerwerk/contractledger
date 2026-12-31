@@ -53,8 +53,14 @@ def work(value: int = 2) -> int:
                 changed = discover(root, root, config)
 
             entries = json.loads((root / CACHE_PATH).read_text(encoding="utf-8"))["entries"]
+            # Identity canonicalization parses dump text; count module source parses only.
+            source_parses = [
+                call
+                for call in parse.call_args_list
+                if call.args and call.args[0] == source.read_text(encoding="utf-8")
+            ]
 
-        self.assertEqual(parse.call_count, 1)
+        self.assertEqual(len(source_parses), 1)
         self.assertEqual([symbol.qualname for symbol in changed.symbols], ["second"])
         self.assertEqual(len(entries), 1)
 

@@ -272,6 +272,41 @@ def added() -> None:
             changed = diff(root, scan(root), CONFIG)
             self.assertEqual(changed.behavior_changed, ["module.py:first"])
 
+    def test_schema3_accepts_historical_dump_renderings_and_detects_real_drift(self):
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td)
+            source = root / "module.py"
+            source.write_text(
+                'def first(x: object) -> bool:\n    """pre: f(x)"""\n    return True\n',
+                encoding="utf-8",
+            )
+            baseline_path = accept(root, scan(root), CONFIG)
+            stored = json.loads(baseline_path.read_text())
+            classic = (
+                "Expression(body=Call(func=Name(id='f', ctx=Load()), "
+                "args=[Name(id='x', ctx=Load())], keywords=[]))"
+            )
+            behavior = stored["symbols"]["module.py:first"]["behavior"]
+            behavior["payload"] = [{"kind": "pre", "expression": classic}]
+            behavior["fingerprint"] = hashlib.sha256(
+                json.dumps(
+                    behavior["payload"],
+                    sort_keys=True,
+                    separators=(",", ":"),
+                    ensure_ascii=False,
+                ).encode()
+            ).hexdigest()
+            baseline_path.write_text(json.dumps(stored), encoding="utf-8")
+
+            self.assertTrue(diff(root, scan(root), CONFIG).clean)
+
+            source.write_text(
+                'def first(x: object) -> bool:\n    """pre: f(y)"""\n    return True\n',
+                encoding="utf-8",
+            )
+            changed = diff(root, scan(root), CONFIG)
+            self.assertEqual(changed.behavior_changed, ["module.py:first"])
+
     def test_schema2_keeps_legacy_raw_expression_fingerprint_semantics(self):
         with tempfile.TemporaryDirectory() as td:
             root = Path(td)
