@@ -1,6 +1,6 @@
 ---
 title: "Architecture Documentation"
-version: 17
+version: 19
 generator: "archledger 0.4.1.dev3+gebfeff07e"
 arc42_template_version: "9.0-EN"
 ---
@@ -26,14 +26,14 @@ ContractLedger provides a verification and contract-baseline policy surface for 
 
 ## Quality Goals
 
-| Title                                | Priority | Scenario                                                                                                                                                                                                                                              |
-| ------------------------------------ | -------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Fail-closed source inspection        | 1        | Given an outside-root, unreadable, invalid UTF-8, or syntactically invalid target, scan/check returns an error finding and a nonzero status.                                                                                                          |
-| Deterministic machine output         | 1        | Repeated identical JSON commands emit schema_version 1 with sorted keys and the same success or failure exit class.                                                                                                                                   |
-| Explicit baseline policy semantics   | 1        | Added, changed, or removed declarations make diff non-clean; acceptance and managed sync refuse to write when source or contract validation fails.                                                                                                    |
-| Minimal runtime dependency footprint | 1        | Python 3.10 installs conditional tomli support for TOML parsing; Python 3.11 and newer use tomllib. CrossHair and BasedPyright are installed only through the optional verify extra; Hypothesis is installed through the optional verification extra. |
-| Typed package surface                | 1        | The built wheel contains contractledger/py.typed and basedpyright contractledger passes in the release-quality job.                                                                                                                                   |
-| Repository-scale simplicity          | 2        | A path-scoped check validates its target and still compares the complete repository contract set with the approved baseline.                                                                                                                          |
+| Title                                | Priority | Scenario                                                                                                                                                                                                                                         |
+| ------------------------------------ | -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Fail-closed source inspection        | 1        | Given an outside-root, unreadable, invalid UTF-8, or syntactically invalid target, scan/check returns an error finding and a nonzero status.                                                                                                     |
+| Deterministic machine output         | 1        | Repeated identical JSON commands emit schema_version 1 with sorted keys and the same success or failure exit class.                                                                                                                              |
+| Explicit baseline policy semantics   | 1        | Added, changed, or removed declarations make diff non-clean; acceptance and managed sync refuse to write when source or contract validation fails.                                                                                               |
+| Minimal runtime dependency footprint | 1        | Python 3.11 and newer use standard-library tomllib without a runtime compatibility dependency; CrossHair and BasedPyright are installed only through the optional verify extra; Hypothesis is installed through the optional verification extra. |
+| Typed package surface                | 1        | The built wheel contains contractledger/py.typed and basedpyright contractledger passes in the release-quality job.                                                                                                                              |
+| Repository-scale simplicity          | 2        | A path-scoped check validates its target and still compares the complete repository contract set with the approved baseline.                                                                                                                     |
 
 ## Stakeholders
 
@@ -46,14 +46,14 @@ ContractLedger provides a verification and contract-baseline policy surface for 
 
 # Architecture Constraints
 
-The package supports Python 3.10 or newer. Python 3.10 uses the conditional `tomli` runtime dependency to parse configuration; Python 3.11 and newer use the standard-library `tomllib`. CrossHair and BasedPyright are optional in the `verify` extra; Hypothesis is optional in the `verification` extra. Packaging uses setuptools and setuptools-scm. See `pyproject.toml`.
+The package supports Python 3.11 or newer. It uses the standard-library `tomllib` to parse configuration, with no TOML compatibility dependency. CrossHair and BasedPyright are optional in the `verify` extra; Hypothesis is optional in the `verification` extra. Packaging uses setuptools and setuptools-scm. See `pyproject.toml`.
 
-- **Python support starts at 3.10**
+- **Python support starts at 3.11**
   - Impact: Earlier interpreter versions are unsupported and must not be represented as passing CI lanes.
-  - Notes: Python 3.10 is the minimum supported runtime. It uses the conditional `tomli` dependency because the standard library does not provide `tomllib` until Python 3.11. Source configuration, CI, packaging metadata, and syntax tooling must agree with this support boundary.
-- **Keep runtime dependencies minimal and compatibility-specific**
+  - Notes: Python 3.11 is the minimum supported runtime. Configuration parsing uses the standard-library `tomllib`. Runtime metadata, CI, packaging, and syntax tooling must agree with this support boundary; Python versions before 3.11 are not supported.
+- **Keep runtime dependencies minimal**
   - Impact: Additional runtime dependencies beyond the conditional TOML parser compatibility requirement increase installation and maintenance cost; verifier and development tooling remain optional.
-  - Notes: The runtime dependency footprint must remain minimal. Python 3.10 requires the conditional `tomli` compatibility dependency for TOML parsing; Python 3.11 and newer use the standard-library `tomllib`. Optional verifier and development tools remain separate dependency groups.
+  - Notes: The runtime dependency footprint remains minimal. Python 3.11 and newer use standard-library `tomllib` for configuration parsing, so no compatibility dependency is required. Optional verifier and development tools remain separate dependency groups.
 - **Native discovery must not import target modules**
   - Impact: Importing targets could execute side effects and make discovery depend on runtime dependencies.
   - Notes: Native scan and check operate on Python source with AST parsing and do not import target modules. Optional external analysis is a separate operation.
@@ -184,11 +184,11 @@ The dashboard can evolve as presentation without becoming a machine compatibilit
 
 ## Strategy
 
-Declare CrossHair and BasedPyright in an optional verification extra and invoke their executables only when the user explicitly selects the corresponding command.
+Declare CrossHair and BasedPyright in an optional verification extra and invoke their executables only when the user explicitly selects the corresponding command. Keep Hypothesis in its own optional verification extra.
 
 ## Trade-offs
 
-The native runtime remains small, with conditional `tomli` support for Python 3.10 and standard-library `tomllib` on later versions. Deeper verification requires optional installation and an appropriate trust decision.
+The native runtime remains small. Python 3.11 and newer provide standard-library `tomllib`, so no compatibility parser dependency is needed. Deeper verification requires optional installation and an appropriate trust decision.
 
 # Building Block View
 
@@ -390,11 +390,11 @@ ContractLedger is distributed as a Python package with a `contractledger` consol
 
 ## Environment
 
-ContractLedger is distributed as a Python wheel and source distribution for Python 3.10 and newer. Python 3.10 installs the conditional `tomli` dependency; Python 3.11 and newer use `tomllib` from the standard library. Users can invoke the `contractledger` console entry point or `python -m contractledger` from a local repository checkout.
+ContractLedger is distributed as a Python wheel and source distribution for Python 3.11 and newer. Configuration parsing uses the standard-library `tomllib` without a compatibility dependency. Users can invoke the `contractledger` console entry point or `python -m contractledger` from a local repository checkout.
 
 ## Repository state
 
-The checkout contains Python source and the `.ledger/contractledger/` configuration and approved baseline. The current working directory selects the repository root. CI checks the same checkout and invokes the public CLI; optional verifier dependencies are installed only in jobs that select them.
+The checkout contains Python source and the `.ledger/contractledger/` configuration and approved baseline. The current working directory selects the repository root. CI tests Python 3.11 and newer supported lanes and invokes the public CLI; optional verifier dependencies are installed only in jobs that select them. The publishing workflow checks out the exact release tag and verifies artifact versions and contents before upload.
 
 ## Operational boundary
 
@@ -465,7 +465,7 @@ The implementation decisions below are recorded as ADRs and linked to the source
 
 ## Use AST parsing without importing inspected modules
 
-**Document version:** 17
+**Document version:** 19
 
 ## Context
 
@@ -486,7 +486,7 @@ Discovery is predictable and avoids target import side effects, but reports synt
 
 ## Preserve manual approval with opt-in managed synchronization
 
-**Document version:** 17
+**Document version:** 19
 
 ## Context
 
@@ -508,11 +508,11 @@ Existing repositories retain manual approval semantics. Managed synchronization 
 
 ## Keep optional verification backends isolated and explicit
 
-**Document version:** 17
+**Document version:** 19
 
 ## Context
 
-Symbolic execution, concrete property testing, and strict type checking add useful analysis but require optional external packages and have execution behavior distinct from native AST discovery. CrossHair and Hypothesis can execute analyzed target code. Hypothesis strategy modules and normal Pydantic validators also run during concrete candidate construction. Python 3.10 uses conditional `tomli`, while Python 3.11 and newer use `tomllib`.
+Symbolic execution, concrete property testing, and strict type checking add useful analysis but require optional external packages and have execution behavior distinct from native AST discovery. CrossHair and Hypothesis can execute analyzed target code. Hypothesis strategy modules and normal Pydantic validators also run during concrete candidate construction. Python 3.11 is the minimum supported runtime and provides `tomllib` in the standard library.
 
 ## Decision
 
@@ -530,7 +530,7 @@ The native dependency footprint remains small. Users install only the tools they
 
 ## Separate machine-readable output from the human dashboard
 
-**Document version:** 17
+**Document version:** 19
 
 ## Context
 

@@ -1,6 +1,6 @@
 # ContractLedger
 
-> Status: 0.1.x alpha. Requires Python 3.10 or newer.
+> Status: 0.1.x alpha. Requires Python 3.11 or newer.
 
 ContractLedger turns Python docstring contracts into a reviewable, repository-approved contract surface for developers, coding agents, and CI. It discovers declarations without importing target modules, validates them, protects an explicitly approved repository-wide baseline, and offers symbolic CrossHair and concrete Hypothesis contract verification plus BasedPyright type checking. Best-effort static effect analysis, isolated runtime audit reports, conservative test-impact planning, and optional incremental execution help explain I/O and focus local iteration. Native JSON commands emit versioned machine-readable output.
 

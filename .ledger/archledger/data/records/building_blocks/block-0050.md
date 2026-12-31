@@ -9,7 +9,7 @@ section: building_block_view
 level: 1
 parent: block-0074
 order: 10
-version: 40
+version: 41
 interfaces:
   - block-0051
 location:
@@ -32,14 +32,26 @@ tags:
 body_format: markdown
 source_refs:
   - path: contractledger/cli.py
-    role: implements
     reason: Orchestrates commands, repository scope, output, and exit behavior.
-  - path: pyproject.toml
     role: implements
+  - path: pyproject.toml
     reason: Defines the package, Python support, console entry point, and optional extras.
+    role: implements
   - path: README.md
-    role: documents
     reason: States the current product purpose, contract-surface model, and safety limits.
+    role: documents
+  - path: contractledger/format_policy.py
+    reason: Defines the repository's contract formatting policy.
+    role: implements
+  - path: contractledger/formatting.py
+    reason: Implements contract formatting and formatting checks in the CLI application.
+    role: implements
+  - path: tests/test_format_policy.py
+    reason: Covers contract formatting policy decisions.
+    role: validates
+  - path: tests/test_formatting.py
+    reason: Covers source formatting behavior and idempotence.
+    role: validates
 links:
   - rel: relates_to
     target: block-0051

@@ -1,12 +1,7 @@
 from __future__ import annotations
 
 import re
-import sys
-
-if sys.version_info >= (3, 11):
-    import tomllib
-else:
-    import tomli as tomllib
+import tomllib
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Literal, cast

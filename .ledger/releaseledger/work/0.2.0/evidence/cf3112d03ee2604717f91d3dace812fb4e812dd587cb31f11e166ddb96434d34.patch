@@ -1,0 +1,151 @@
+ contractledger/evidence.py           |  5 +++--
+ contractledger/runtime.py            |  2 +-
+ contractledger/verification_cache.py | 31 ++++++++++++++++++-------------
+ tests/test_runtime.py                |  8 ++++++++
+ 4 files changed, 30 insertions(+), 16 deletions(-)
+
+diff --git a/contractledger/evidence.py b/contractledger/evidence.py
+index 09cca56..bf09129 100644
+--- a/contractledger/evidence.py
++++ b/contractledger/evidence.py
+@@ -6,6 +6,7 @@ import os
+ import platform
+ import sqlite3
+ import sys
++from contextlib import closing
+ from importlib.metadata import PackageNotFoundError, version
+ from pathlib import Path
+ from typing import Any, cast
+@@ -243,7 +244,7 @@ def record_test_run(
+     path = root / EVIDENCE_PATH
+     path.parent.mkdir(parents=True, exist_ok=True)
+     try:
+-        with sqlite3.connect(path, timeout=30) as connection:
++        with closing(sqlite3.connect(path, timeout=30)) as connection, connection:
+             connection.execute(
+                 "CREATE TABLE IF NOT EXISTS evidence "
+                 "(singleton INTEGER PRIMARY KEY CHECK (singleton = 1), payload TEXT NOT NULL)"
+@@ -311,7 +312,7 @@ def load_evidence(root: Path) -> dict[str, Any] | None:
+     if not path.is_file():
+         return None
+     try:
+-        with sqlite3.connect(path, timeout=5) as connection:
++        with closing(sqlite3.connect(path, timeout=5)) as connection, connection:
+             row = connection.execute("SELECT payload FROM evidence WHERE singleton = 1").fetchone()
+     except sqlite3.DatabaseError:
+         return None
+diff --git a/contractledger/runtime.py b/contractledger/runtime.py
+index b64aebc..4e25aa0 100644
+--- a/contractledger/runtime.py
++++ b/contractledger/runtime.py
+@@ -80,7 +80,7 @@ class AuditObserver:
+                     if enabled
+                 ), False
+             if isinstance(flags, int):
+-                access = flags & os.O_ACCMODE
++                access = flags & (os.O_WRONLY | os.O_RDWR)
+                 reads = access in (os.O_RDONLY, os.O_RDWR)
+                 writes = access in (os.O_WRONLY, os.O_RDWR)
+                 return tuple(
+diff --git a/contractledger/verification_cache.py b/contractledger/verification_cache.py
+index 96e302e..0096130 100644
+--- a/contractledger/verification_cache.py
++++ b/contractledger/verification_cache.py
+@@ -8,6 +8,7 @@ import sqlite3
+ import sys
+ import time
+ from collections import defaultdict, deque
++from contextlib import closing
+ from importlib.metadata import PackageNotFoundError, version
+ from pathlib import Path
+ from typing import Any, cast
+@@ -160,24 +161,28 @@ class VerificationCache:
+ 
+     def _connect(self) -> sqlite3.Connection:
+         connection = sqlite3.connect(self.path, timeout=30)
+-        connection.execute("PRAGMA journal_mode=WAL")
+-        connection.execute(
+-            """CREATE TABLE IF NOT EXISTS verification_cache (
+-                cache_key TEXT NOT NULL,
+-                fingerprint TEXT NOT NULL,
+-                status TEXT NOT NULL,
+-                report TEXT NOT NULL,
+-                created_at REAL NOT NULL,
+-                PRIMARY KEY (cache_key, fingerprint)
+-            )"""
+-        )
++        try:
++            connection.execute("PRAGMA journal_mode=WAL")
++            connection.execute(
++                """CREATE TABLE IF NOT EXISTS verification_cache (
++                    cache_key TEXT NOT NULL,
++                    fingerprint TEXT NOT NULL,
++                    status TEXT NOT NULL,
++                    report TEXT NOT NULL,
++                    created_at REAL NOT NULL,
++                    PRIMARY KEY (cache_key, fingerprint)
++                )"""
++            )
++        except sqlite3.Error:
++            connection.close()
++            raise
+         return connection
+ 
+     def load(self, cache_key: str, fingerprint: str) -> dict[str, Any] | None:
+         if not self.available:
+             return None
+         try:
+-            with self._connect() as connection:
++            with closing(self._connect()) as connection, connection:
+                 row = connection.execute(
+                     "SELECT status, report FROM verification_cache "
+                     "WHERE cache_key = ? AND fingerprint = ?",
+@@ -215,7 +220,7 @@ class VerificationCache:
+             return False
+         serialized = json.dumps(report, sort_keys=True, separators=(",", ":"))
+         try:
+-            with self._connect() as connection:
++            with closing(self._connect()) as connection, connection:
+                 connection.execute("BEGIN IMMEDIATE")
+                 connection.execute(
+                     "DELETE FROM verification_cache WHERE cache_key = ? AND fingerprint != ?",
+diff --git a/tests/test_runtime.py b/tests/test_runtime.py
+index 94fb659..8690140 100644
+--- a/tests/test_runtime.py
++++ b/tests/test_runtime.py
+@@ -7,6 +7,7 @@ import sys
+ import tempfile
+ import unittest
+ from pathlib import Path
++from unittest.mock import patch
+ 
+ from contractledger.runtime import AuditObserver, reset_current_test, set_current_test
+ 
+@@ -46,6 +47,7 @@ class RuntimeObservationTests(unittest.TestCase):
+                 capture_output=True,
+                 text=True,
+             )
++            self.assertEqual(completed.returncode, 0, completed.stdout + completed.stderr)
+             report = json.loads(report_path.read_text(encoding="utf-8"))
+ 
+         self.assertEqual(completed.returncode, 0, completed.stdout + completed.stderr)
+@@ -95,6 +97,7 @@ class RuntimeObservationTests(unittest.TestCase):
+                 capture_output=True,
+                 text=True,
+             )
++            self.assertEqual(completed.returncode, 0, completed.stdout + completed.stderr)
+             report = json.loads(report_path.read_text(encoding="utf-8"))
+ 
+         self.assertEqual(completed.returncode, 0, completed.stdout + completed.stderr)
+@@ -125,6 +128,11 @@ class RuntimeObservationTests(unittest.TestCase):
+         self.assertEqual(len(report["events"]), 1)
+ 
+     def test_event_classification_does_not_store_arguments(self):
++        with patch.object(os, "O_ACCMODE", create=True, new=None):
++            self.assertEqual(
++                AuditObserver._classify("open", ("secret-path", None, os.O_RDWR)),
++                (("filesystem-read", "filesystem-write"), False),
++            )
+         self.assertEqual(
+             AuditObserver._classify("socket.connect", ("secret-host",)), (("network-write",), False)
+         )

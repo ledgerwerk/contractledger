@@ -8,7 +8,7 @@ status: accepted
 section: building_block_view
 parent: block-0050
 order: 10
-version: 14
+version: 15
 providers:
   - ContractLedger CLI
 consumers:
@@ -22,20 +22,29 @@ protocol:
 body_format: markdown
 source_refs:
   - path: contractledger/cli.py
-    role: implements
     reason: Defines parsing, command dispatch, output, and exit behavior.
-  - path: tests/test_cli.py
-    role: validates
-    reason: Covers public command behavior and machine-readable results.
-  - path: contractledger/verification.py
     role: implements
-    reason: Defines structured report and assurance-policy behavior exposed by the CLI.
-  - path: tests/test_verification.py
+  - path: tests/test_cli.py
+    reason: Covers public command behavior and machine-readable results.
     role: validates
+  - path: contractledger/verification.py
+    reason: Defines structured report and assurance-policy behavior exposed by the CLI.
+    role: implements
+  - path: tests/test_verification.py
     reason: Covers structured condition-level report fields and policy outcomes.
+    role: validates
   - path: docs/verification-migration.md
-    role: documents
     reason: Documents schema and CLI compatibility for structured verification.
+    role: documents
+  - path: contractledger/format_policy.py
+    reason: Defines formatting policy used by the public format command.
+    role: implements
+  - path: contractledger/formatting.py
+    reason: Implements the format command and its check mode.
+    role: implements
+  - path: tests/test_formatting_cli.py
+    reason: Covers formatting command parsing, output, and exit status.
+    role: validates
 links: []
 ---
 

@@ -4,6 +4,7 @@ import json
 import os
 import subprocess
 import sys
+import tarfile
 import tempfile
 import unittest
 import zipfile
@@ -103,18 +104,19 @@ class WheelSmokeTest(unittest.TestCase):
                 "contractledger/view.py",
             }
             self.assertTrue(required.issubset(names), required - names)
+            self.assertFalse(
+                any("/.ledger/" in name or name.endswith("/.ledger") for name in names)
+            )
+            self.assertFalse(
+                any(name.endswith(".bak") or name.endswith("/write.lock") for name in names)
+            )
             metadata_path = next(name for name in names if name.endswith(".dist-info/METADATA"))
             metadata = Parser().parsestr(archive.read(metadata_path).decode("utf-8"))
             version = metadata["Version"]
             self.assertEqual(metadata["Name"], "contractledger")
-            self.assertEqual(metadata["Requires-Python"], ">=3.10")
+            self.assertEqual(metadata["Requires-Python"], ">=3.11")
             requirements = metadata.get_all("Requires-Dist", [])
-            self.assertTrue(
-                any(
-                    requirement.startswith("tomli>=2.0; python_version <")
-                    for requirement in requirements
-                )
-            )
+            self.assertFalse(any(requirement.startswith("tomli") for requirement in requirements))
             extras = set(metadata.get_all("Provides-Extra") or [])
             self.assertTrue({"verify", "verification"}.issubset(extras))
             self.assertTrue(any("crosshair-tool>=0.0.90" in item for item in requirements))
@@ -188,3 +190,53 @@ class WheelSmokeTest(unittest.TestCase):
                 text=True,
             ).stdout
             self.assertTrue(json.loads(capabilities)["ok"])
+
+            (smoke_root / "sample.py").write_text(
+                "def add(left: int, right: int) -> int:\n"
+                '    """post[]: __return__ == left + right"""\n'
+                "    return left + right\n",
+                encoding="utf-8",
+            )
+            commands = (
+                ["init"],
+                ["scan", "--summary", "--json"],
+                ["check", "--json"],
+                ["baseline", "accept"],
+                ["baseline", "diff", "--json"],
+                ["view", "--no-color"],
+            )
+            for command in commands:
+                result = subprocess.run(
+                    [str(executable), *command],
+                    cwd=smoke_root,
+                    env=clean_env,
+                    capture_output=True,
+                    text=True,
+                )
+                self.assertEqual(
+                    result.returncode,
+                    0,
+                    f"contractledger {' '.join(command)} failed:\n{result.stdout}\n{result.stderr}",
+                )
+
+            status = subprocess.run(
+                [str(executable), "status", "--json"],
+                cwd=smoke_root,
+                env=clean_env,
+                check=True,
+                capture_output=True,
+                text=True,
+            )
+            self.assertEqual(json.loads(status.stdout)["version"], version)
+
+    def test_sdist_excludes_ledger_state_and_backups(self):
+        sdists = sorted(DIST_DIR.glob("contractledger-*.tar.gz"))
+        if not sdists:
+            self.skipTest("build the source distribution first with python -m build")
+        self.assertEqual(len(sdists), 1)
+        with tarfile.open(sdists[0]) as archive:
+            names = archive.getnames()
+        self.assertFalse(any("/.ledger/" in name or name.endswith("/.ledger") for name in names))
+        self.assertFalse(
+            any(name.endswith(".bak") or name.endswith("/write.lock") for name in names)
+        )

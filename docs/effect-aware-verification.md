@@ -93,6 +93,16 @@ On ContractLedger, the static graph contained 814 symbols and 5,235 edges. `effe
 
 A temporary two-test project measured a 0.76 s full-run median. Three `--changed` runs after an equivalent `len(value[:])` mutation selected one test and had a 1.40 s median, so selection overhead dominated this tiny suite. That selection is one conservative extra test for a behavior-preserving change. An off-by-one mutation selected and failed the same test that failed under `--all`; no failing test was missed in this single mutation comparison. A test-file change forced a full run. In this small experiment, 1 of 3 distinct change scenarios fell back; the current ContractLedger workspace delta also fell back because it includes changed tests, unmapped resources, and unresolved reachability. These results are a local baseline, not a speedup guarantee or a general correctness claim.
 
+## Follow-up audit and evidence freshness diagnosis
+
+A clean detached worktree at candidate `cf3112d` under Python 3.11.15 scanned 779 symbols and reported 16,316 unresolved dependency pairs. `effects check --json` returned `ok: true` with 16,316 audit-policy `CL-EFFECT-002` warnings. Representative unresolved targets include dynamic calls and ordinary library operations such as `hashlib.sha256`, `collections.defaultdict`, and `ast.parse`. These remain unknown in the conservative model; no blanket allowlist or purity inference was added. A main worktree that also scans generated, ignored Python content reported 814 symbols and 16,663 pairs, so these counts are workspace snapshots, not release thresholds.
+
+The dashboard's 0 effects-only declarations is a separate quality-audit category, not missing public effect coverage: the public effect declaration coverage was 34/34. The static unresolved findings still describe analysis limits and are not proof that all runtime behavior is known.
+
+In the clean worktree, evidence initially reported missing. `test --changed --base HEAD` ran the full suite twice to learn coverage, then `status` reported fresh evidence. `test --learn` also completed its full learning passes. Switching that evidence to a different Python/pytest environment made `status` report stale reasons; with pytest-testmon unavailable in that environment, `test --changed` safely fell back to the full suite and refreshed evidence. The main worktree's stale evidence similarly reflected environment and source-graph changes. Relearn after the final supported-environment changes; do not treat the old evidence as fresh or force a partial selection.
+
+No specific effect-analysis or incremental-selection defect was reproduced, so no targeted code regression fix or suppression is justified by these counts.
+
 ## Local artifacts and troubleshooting
 
 Generated artifacts are disposable and ignored by Git:

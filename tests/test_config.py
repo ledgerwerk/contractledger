@@ -1,4 +1,3 @@
-import sys
 import tempfile
 import unittest
 from pathlib import Path
@@ -8,9 +7,8 @@ from contractledger.config import CONFIG_PATH, ConfigError, load_config
 
 
 class ConfigTests(unittest.TestCase):
-    def test_toml_parser_matches_python_version(self):
-        expected = "tomli" if sys.version_info < (3, 11) else "tomllib"
-        self.assertEqual(config_module.tomllib.__name__, expected)
+    def test_toml_parser_uses_standard_library(self):
+        self.assertEqual(config_module.tomllib.__name__, "tomllib")
 
     def test_missing_config_uses_defaults(self):
         with tempfile.TemporaryDirectory() as td:

@@ -1,52 +1,64 @@
 {
   "directories": {
     ".": {
-      "file_count": 42,
-      "sha256": "dd89ef5171eac8290ca715ccac8ed78bb80dbcb6b47d4fa0f8c2caa0607a0365"
+      "file_count": 69,
+      "sha256": "42254088d2861350070c08b445dec7c9d25ec3790084fcf6b2698455ad1e9aca"
     },
     ".github": {
       "file_count": 4,
-      "sha256": "912e6e0e703d0324b0c7ee353e2288ad53c822372d442e9cdb5b146e594cec79"
+      "sha256": "d628b308a0a3a0f44f9f5b13d7bd4ff2fc7a5d7761f691213a059df58b265cf6"
     },
     ".github/workflows": {
       "file_count": 4,
-      "sha256": "af1489a137d6c8c9a12d4d3ba148fd80f1a65df105ebf212fa2297ec1ee86c02"
+      "sha256": "d98ba8c4c1594c5803d2cc0f18907b8469f6e48265ec5a41fce456a3a48b12c2"
     },
     "contractledger": {
-      "file_count": 19,
-      "sha256": "dd3b66fb0b0e7da8a4d26dddf9036c69fe112f10431a97a39d3e358ad4411a21"
+      "file_count": 30,
+      "sha256": "067eca7aa67fd4a1398678665c1ee03ed1cc625ba37998c8b3d51c7794e38b52"
     },
     "contractledger/skills": {
       "file_count": 2,
-      "sha256": "0f42e9983f47c7134009dae91c7c778686a1f4e3f9cc769f0a93e6c8fc8a1890"
+      "sha256": "b05edfde417c454a9a87a0deaefe51c1b736a27b628a3f5efbbc299397a0fd5d"
     },
     "contractledger/skills/contractledger": {
       "file_count": 2,
-      "sha256": "4ee5a081e08fdb5d18f83cbbde1b26d9acaecba9cd8a7a0460d12fddfbcc4d8e"
+      "sha256": "5f580ef7c22d0578f16e8227dee66e7b3d3579c1bd9e3cc4caa5c44f78ac7a54"
     },
     "contractledger/skills/contractledger/references": {
       "file_count": 1,
       "sha256": "5090ae6fb1eb2a56c4278b742dcf5717c1b9b321fba661881d374926d2c63462"
     },
     "examples": {
+      "file_count": 3,
+      "sha256": "15fbcb2c2b666206bc71d7fc40f306d4917f128fe72cd32e1333faf7ff061754"
+    },
+    "examples/effect_aware": {
+      "file_count": 2,
+      "sha256": "389a0da271fd0baf1b9134c4a287135b30daa5a80e9f3c7d7474dc7261cb45e2"
+    },
+    "examples/effect_aware/tests": {
       "file_count": 1,
-      "sha256": "444779fa930a236d5733031fc8588e7cb5b8378c6a417fe437b3785f1be426b5"
+      "sha256": "2cbd9dc605f59f8750ea7d971ebbb99520681e7db8f6011749ec6fc6313f3683"
     },
     "skills": {
       "file_count": 2,
-      "sha256": "0f42e9983f47c7134009dae91c7c778686a1f4e3f9cc769f0a93e6c8fc8a1890"
+      "sha256": "b05edfde417c454a9a87a0deaefe51c1b736a27b628a3f5efbbc299397a0fd5d"
     },
     "skills/contractledger": {
       "file_count": 2,
-      "sha256": "4ee5a081e08fdb5d18f83cbbde1b26d9acaecba9cd8a7a0460d12fddfbcc4d8e"
+      "sha256": "5f580ef7c22d0578f16e8227dee66e7b3d3579c1bd9e3cc4caa5c44f78ac7a54"
     },
     "skills/contractledger/references": {
       "file_count": 1,
       "sha256": "5090ae6fb1eb2a56c4278b742dcf5717c1b9b321fba661881d374926d2c63462"
     },
     "tests": {
-      "file_count": 11,
-      "sha256": "991ea4b1107308efe9a11af8dd80feb9437ff3611666a13404b952d515738061"
+      "file_count": 24,
+      "sha256": "19fb0818add9eab0f3d42b81a2ebb425055b19f84af8a46619eabd8217739088"
+    },
+    "tools": {
+      "file_count": 1,
+      "sha256": "51347696fd50710461233b63843069c17acf2d742dc43057be5685bf1a7e7f53"
     }
   },
   "files": {
@@ -57,22 +69,22 @@
       "sha256": "8c2858b73260ceaa4c5b47778307844a407d0865f6021fd02d30c01ad13fe97d"
     },
     ".github/workflows/pre-commit.yml": {
-      "sha256": "635f1d84f39922aeaaf47b43ea46e4a021b919446c769e142e65844baa324eb2"
+      "sha256": "f347d0e12beb92568ad7c4fd2d0ab044df04a264d15464e35a3bdd49ca748b41"
     },
     ".github/workflows/python-publish.yml": {
-      "sha256": "14960d5623686a05263749a38fef3a8561f6c6a776f5ca3c3c10c319489b3b66"
+      "sha256": "6275ed182cbb0d5c1d8ba476dc9ab2fdf442d5be7fdffa5353f9b01582581f0c"
     },
     ".github/workflows/tests.yml": {
-      "sha256": "7d970f697be2a5fffb74a5304ff22b5ef2df3a89956d7f90cb885ad80e200458"
+      "sha256": "9b46180d214218f03a0604a16674e2bd25582e18b25ada3a8ae274f4c0bfe0cd"
     },
     ".pre-commit-config.yaml": {
-      "sha256": "ccfd959f0894eef0bf269346c50f64728907b39246fc7008840089a10a8b2725"
+      "sha256": "99b43611048dd6ff4499ae4de720b124b6c6b167b15afdb09be04f6ebe0c451a"
     },
     ".ruff.toml": {
-      "sha256": "9471691fe0fdabebf46ef959a6f872e42a86fa8b0843b82e101bad833247bd06"
+      "sha256": "30e08110b75e332dca3050169647b2a46d7edac627c048adf60d7b4c9b925c05"
     },
     "README.md": {
-      "sha256": "4c6ddf0ead824e9ffbc53142f4581cbdb6d2bb8b3e8a57915e4d0d00535dfdce"
+      "sha256": "ae60573565d6b1b8dd0b82ec99885ccd2beb8857dc89f299448250fd657920c2"
     },
     "contractledger/__init__.py": {
       "sha256": "95e1ed93c20f9718f57b91e1e817b8261e1e383964a89d23572bd777576f6bfd"
@@ -80,92 +92,164 @@
     "contractledger/__main__.py": {
       "sha256": "3129adff95e0f38b87ab34cddfc27082c7892bcaec267ff5d40f160fdf55b44a"
     },
+    "contractledger/analysis.py": {
+      "sha256": "0f006cf5eea46fbef6743ca1fb146400ed786eeab0d36dbd46492e7487456442"
+    },
     "contractledger/baseline.py": {
-      "sha256": "96c1abfd564f198c2e8d3759dc70a15778a19bd456eef03319530e85587ca34f"
+      "sha256": "673ec2495a67cc1346f54d01d5e6361e48503d1a704a2c9b3c7c033e5cdf382f"
     },
     "contractledger/checks.py": {
-      "sha256": "c4a01d278f55d7cf02f093c0dda16f64c28c12d1d011f2ab920746252a010ce6"
+      "sha256": "f07fa9ef689766488b41462b112b9dd4400004b06c91ff6168943eef309347ec"
     },
     "contractledger/cli.py": {
-      "sha256": "cf2d0b367b2a8ba4da23202715d953d611f602f28e548c842eed6080046c4369"
+      "sha256": "0670068bf0e5f11a8b8f3336122c25d9691ef059ddf7d8d2c3e7c71193e98d2a"
     },
     "contractledger/config.py": {
-      "sha256": "6816d6a8d57839eb655cbfc4b07c7bd18e1206a55c3782f63f5602d42e1d142c"
+      "sha256": "e74b4112c2e9ef0592a3b1bdd1b2d1fc67e543ed822d342452445157395e1420"
     },
     "contractledger/contracts.py": {
-      "sha256": "a9b6b2ffa6e73423572964f61bb31012021352a711c5fa0fc4bfe30a5a80509e"
+      "sha256": "9cd45a7f658893312f1b985daf1983639e6e59a611c5f623281dfdeea5811473"
+    },
+    "contractledger/effect_analysis.py": {
+      "sha256": "e0cb43e9e93063ffe3762180246d8a6510ebb787b2bf26d2b8f8879311896a94"
     },
     "contractledger/effects.py": {
       "sha256": "c4db0ee07077b7d0937e96d9c18372b29af9bce2ff64bcf273ebc795c8691266"
     },
+    "contractledger/evidence.py": {
+      "sha256": "9b4d7bc636745ff09f63639065b712022cf77ecf1a4e69f5735d7328d40af361"
+    },
     "contractledger/exports.py": {
       "sha256": "a729736f26a6a21fba209973a8e1a3bbc95e31704b04f79289adaf048f12f91f"
     },
+    "contractledger/format_policy.py": {
+      "sha256": "4e1aedbab6f359ec1730cabc896ce275c356274e0a8ea233d2d0f0316ce5b732"
+    },
+    "contractledger/formatting.py": {
+      "sha256": "f48bb8dd8890ed1eede778aa9473764d5a9c609754c1cf971a5c7b3ffb429b21"
+    },
     "contractledger/hypothesis_backend.py": {
-      "sha256": "14bf85f44b6476f9bc32d2f1030bc043d507313342b6d71922320c14bbc4092a"
+      "sha256": "41418f70920c6af7e83ae7009af6235328dbf1b7c6799da58af11663b2ed277c"
     },
     "contractledger/hypothesis_worker.py": {
-      "sha256": "b0d653c2115bb7b062021d9d83bb89b4e6c809208e985adab18c7dac74c7c54b"
+      "sha256": "5caf7ca76b3a9049d0c5a0da3518163d731fc7f75ecc4488a15e0c67c21c1e2c"
+    },
+    "contractledger/impact.py": {
+      "sha256": "2e45f657f0c975fa55a3e31f866a342af3a65fe4139677887c70986cedb0d3a6"
     },
     "contractledger/model.py": {
-      "sha256": "543615c4b156bc974d3e3fd6f78c8071fca356b0739342e3aadab86157e2f49c"
+      "sha256": "36f30162602cf4d376e099465ac5dc2bff132211be91c7d8eb6861e2e4175c48"
+    },
+    "contractledger/pytest_plugin.py": {
+      "sha256": "c90e5698571ea050f95bcda5cf5659d2cf59b058e49b95c1001de754fa8b475a"
     },
     "contractledger/runners.py": {
-      "sha256": "e704f533f97aae628d8df3c9db1c504556059a67b5ec7fafb601384d0e4e8b46"
+      "sha256": "05f81c06891e0f0b1c72a730e9577ff6acb14cdaef9f8ba49fbae5f3e30c5b71"
+    },
+    "contractledger/runtime.py": {
+      "sha256": "5772d2524d693ce1a729ea159a83fb37cfe0527e2a76233adfb3398caa6764e0"
+    },
+    "contractledger/runtime_plugin.py": {
+      "sha256": "eb487e16323899bdc8156bd169834319aa0211cc698bfa4785b4da93a54eca77"
     },
     "contractledger/scan_cache.py": {
-      "sha256": "ae5b6d1a5f64f118ebbe1f555e66f75bc34742c6834e807cf4d7c6f987f125e0"
+      "sha256": "08661a822f2d899febe6f8af8f8857e6e3fb334b312b27537ad6d70e620d3185"
     },
     "contractledger/signatures.py": {
       "sha256": "36815e33cfe0219d5d20f3c21fe1f5bdb5a9ed9eb9effb875b75c4ce3e6d342a"
     },
     "contractledger/skills/contractledger/SKILL.md": {
-      "sha256": "4e0ab27e43d37b0f815a326b273d3343a4d7229b451260eda9987732da576fa0"
+      "sha256": "ba732e6424f305f70ead80938c2f24ef03054cad67a06a1ecdc1617382bfaade"
     },
     "contractledger/skills/contractledger/references/pydantic-verification.md": {
       "sha256": "c90881282fd8101f5f719aa096f474abb204935ca74c5c50ba6cb687039fc523"
     },
+    "contractledger/testing.py": {
+      "sha256": "f0c9b53d5432d3f0031985646229d88c9871b684bd3a3503335a0bba962aa388"
+    },
     "contractledger/verification.py": {
-      "sha256": "dc4a2f4b3ddc423e2844fdef6dc907840d31264212b5a092fda51f7fff3594e2"
+      "sha256": "a8cda864fbd9d09159923211b484bd7ebd8e989bea7122e2dfff5f876cd94749"
+    },
+    "contractledger/verification_cache.py": {
+      "sha256": "840b57c722fe27a0207977ebe0fc4fc24c1b830522cca433af04d4a403750e7f"
     },
     "contractledger/view.py": {
-      "sha256": "867f1fdeb3f65386fce31efe77119a4b2c9f473d84ee00326fe39dda4bf6eb3f"
+      "sha256": "ab9a95848874c3d8a7a2c8ab2ebc0078fdaa30f3601f301299f56a48ff5d95c7"
     },
     "examples/account.py": {
       "sha256": "715c565fe88be54f1f2a615815b85cfbcc8dab1b188433e06133545b5f77c514"
     },
+    "examples/effect_aware/app.py": {
+      "sha256": "3737846891c920fa002cb0bb3a13dda7153597eadba0acb92216b57488b6f0b5"
+    },
+    "examples/effect_aware/tests/test_app.py": {
+      "sha256": "c8c7b170cfaa9e419fda3c5dda4d6534d893de9fd9f96e6c9604362ec1bf1fd2"
+    },
     "pyproject.toml": {
-      "sha256": "25d9668f40b116c8e07ffea09b5b439fbc390e4427d1abb65e923c2b0b336502"
+      "sha256": "c2897cd85812f95145609fcdb24f81419ab2d834d46242af939e2af9328d57b6"
     },
     "skills/contractledger/SKILL.md": {
-      "sha256": "4e0ab27e43d37b0f815a326b273d3343a4d7229b451260eda9987732da576fa0"
+      "sha256": "ba732e6424f305f70ead80938c2f24ef03054cad67a06a1ecdc1617382bfaade"
     },
     "skills/contractledger/references/pydantic-verification.md": {
       "sha256": "c90881282fd8101f5f719aa096f474abb204935ca74c5c50ba6cb687039fc523"
     },
+    "tests/test_analysis.py": {
+      "sha256": "bc3e2c2674f671abcf8c981fcf0d2cff6ea2ea72148786ddbe783988e6afabe7"
+    },
     "tests/test_baseline.py": {
-      "sha256": "960651804170985ecb225f72eeca30e9f5f2dc7bb593429e98ce544a708455a3"
+      "sha256": "c9640c62cb425668c93e1a8bcd1920b78aa22850bd4ad6f453b0f8e5ce93ecd2"
     },
     "tests/test_cli.py": {
-      "sha256": "ac7826d28d450762cd50075e2d195cb4e4295cf9c3eca3bebe26334c5f94b093"
+      "sha256": "bbb303c34511690442bad733ffa7d49f82fe293976fd6d1b36cc8eb8e49bf154"
     },
     "tests/test_config.py": {
-      "sha256": "8f3a52e622019d05a16acdc32c842b9848fd05782610731e0999137c862d3bee"
+      "sha256": "847ba4e63cbe945fbcfe050afc35f08215073c1754027af7857c7fa9dba715ee"
     },
     "tests/test_contracts.py": {
-      "sha256": "72e349b4bdc996a8d412aa7f65a178cb414620f867af042393871351220c961d"
+      "sha256": "21499aa821f6a2ed95713468076289aff2f8886beb9fe5c5f2fee3c989405065"
+    },
+    "tests/test_effect_analysis.py": {
+      "sha256": "e8aabbc8f903af180789a2b64d10dee5374acf2dd6c4ba54fda297c3467e6469"
     },
     "tests/test_effects.py": {
       "sha256": "ab532c1ff00b052094a46e44f0d439ee5e9eb34dc57c6c4cff785d2fdf9959fe"
     },
+    "tests/test_evidence.py": {
+      "sha256": "1007dd94c9877c08325dd088be051527fdd80dd36476c423fdfe13b55b847d28"
+    },
     "tests/test_exports.py": {
       "sha256": "1366d49ed194f7a0ca533aa278a3f22fdef346023a56d26d015fac80425d1a6f"
     },
+    "tests/test_format_policy.py": {
+      "sha256": "0ba19a55bc3b366ac7f9c44a4e496a50e304a2593b290e6c4ea2feedfac87539"
+    },
+    "tests/test_formatting.py": {
+      "sha256": "90767a6d48c922218089e1edcb46fe5e5a6eb708f3a148bed4855389b969ac23"
+    },
+    "tests/test_formatting_cli.py": {
+      "sha256": "f1a8c1eedb1f2c3a8a9031a2e6f35079fa975b31afb2f1c4c6857818cfa85383"
+    },
+    "tests/test_impact.py": {
+      "sha256": "7e246b6363ce949692f32441c1e7571bd68694a5551154a8797101a51e37ba45"
+    },
     "tests/test_packaging.py": {
-      "sha256": "104d3fc3787b971459f9966b4c8bf31c6f5f9339a15ce1c1cd94e83e440e961d"
+      "sha256": "f782e623442ef7f705353c05847d135587681ef0c68c58521a1489e4a99eee27"
+    },
+    "tests/test_precommit_formatting.py": {
+      "sha256": "8f33bde50a1d70830f1b77a0cbce4ae9717115195233b373f6e2f4760a3e3f2b"
     },
     "tests/test_purity.py": {
       "sha256": "d8a420ed9e7ba089699ac9438dc8a2a427a556f8f13539a67e6033b4232a2ec1"
+    },
+    "tests/test_pytest_plugin.py": {
+      "sha256": "b0c2f136d55552b93bb1613f36913ef00574c7911aec6729525e99efdc7ddb7a"
+    },
+    "tests/test_release_artifacts.py": {
+      "sha256": "9f9ed92bf3cfdfb570b9f306b2a9683b32c2eff02b52aa72346e8b5da42d802a"
+    },
+    "tests/test_runtime.py": {
+      "sha256": "a9aae54626090a60b20740acf4f2e0aa7285253e00ae2d732cfd9f2c4ba367e2"
     },
     "tests/test_scan_cache.py": {
       "sha256": "f7852f8bb6324d325eddb541a1d6c9c65f54efeb3827b1bb12f565eb926c7465"
@@ -173,13 +257,22 @@
     "tests/test_signatures.py": {
       "sha256": "b554e3b9d45c0fafae712a767038e8e7d5478b2c7557eb7ec79f9a6127ec9740"
     },
+    "tests/test_testing.py": {
+      "sha256": "46cfa7bd7cd62d309d355a0b58274d3f965ae8230ebe6a244ebf4ca83b76de73"
+    },
     "tests/test_verification.py": {
-      "sha256": "65077c200959f0e364ef02e79f48ff01d347517c96389564bab0eb9093166862"
+      "sha256": "ba30454b4d6ddc7f428c5803d71a0ead3e6bd2dfc07e0b90616ac8f89c85b0a0"
+    },
+    "tests/test_verification_cache.py": {
+      "sha256": "25d06951954a1645a79cf2139242962db8d77b884a7aebf0026350a09404db8e"
+    },
+    "tools/check_release_artifacts.py": {
+      "sha256": "2aa4f18060faaa63665e69aab644474f8328ce0877afcf8f1e155b6fbec4a4e0"
     }
   },
   "project_name": "contractledger",
   "project_uuid": "e0648841-4d29-46e5-9533-c94ef4c5be35",
-  "reason": "after-archledger-update",
+  "reason": "after-task-0010-architecture-update",
   "scanner": {
     "exclude": [
       ".git/**",
@@ -216,5 +309,5 @@
     "used": "git"
   },
   "schema": "archledger.source-state.v3",
-  "version": 6
+  "version": 7
 }

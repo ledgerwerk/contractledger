@@ -9,7 +9,7 @@ section: deployment_view
 level: 1
 parent: null
 order: 10
-version: 11
+version: 13
 environment: local development and CI
 maps_building_blocks:
   - block-0050
@@ -18,34 +18,53 @@ maps_building_blocks:
 body_format: markdown
 source_refs:
   - path: pyproject.toml
-    role: implements
     reason:
-      Defines Python support, conditional TOML parsing dependency, wheel and sdist
-      packaging, console entry point, and optional extras.
+      Defines Python 3.11+ support, TOML parsing, wheel and sdist packaging, the
+      console entry point, and optional extras.
+    role: implements
   - path: .github/workflows/tests.yml
+    reason: Runs supported Python CI lanes and repository verification gates.
     role: validates
-    reason: Runs supported Python CI lanes and local repository gates.
   - path: .github/workflows/codecov.yml
-    role: validates
     reason: Configures test coverage reporting in CI.
-  - path: .github/workflows/pre-commit.yml
     role: validates
+  - path: .github/workflows/pre-commit.yml
     reason: Runs repository pre-commit checks in CI.
+    role: validates
   - path: .github/workflows/python-publish.yml
+    reason:
+      Checks out the exact published tag and validates artifact versions and contents
+      before upload.
     role: implements
-    reason: Defines package publication workflow boundaries.
   - path: .pre-commit-config.yaml
-    role: implements
     reason: Defines local source-quality and repository validation hooks.
-  - path: .ruff.toml
     role: implements
+  - path: .ruff.toml
     reason: Configures Python linting and formatting policy.
+    role: implements
   - path: .ledger/contractledger/config.toml
-    role: documents
     reason: Stores repository-specific configuration for local execution.
-  - path: docs/release.md
     role: documents
-    reason: Describes local release readiness and maintainer-only publication boundaries.
+  - path: docs/release.md
+    reason: Describes version-independent release readiness and real-tag artifact gates.
+    role: documents
+  - path: MANIFEST.in
+    reason: Excludes ledger internals and backup state from source distributions.
+    role: implements
+  - path: tools/check_release_artifacts.py
+    reason:
+      Validates release artifact filenames, metadata, and archive contents against
+      the tag.
+    role: implements
+  - path: tests/test_packaging.py
+    reason: Checks built artifact contents and installed CLI behavior outside the checkout.
+    role: validates
+  - path: tests/test_release_artifacts.py
+    reason: Exercises matching and mismatched release artifacts offline.
+    role: validates
+  - path: tests/test_precommit_formatting.py
+    reason: Covers formatting policy enforcement in the local pre-commit workflow.
+    role: validates
 links:
   - rel: relates_to
     target: block-0050
@@ -54,11 +73,11 @@ links:
 
 ## Environment
 
-ContractLedger is distributed as a Python wheel and source distribution for Python 3.10 and newer. Python 3.10 installs the conditional `tomli` dependency; Python 3.11 and newer use `tomllib` from the standard library. Users can invoke the `contractledger` console entry point or `python -m contractledger` from a local repository checkout.
+ContractLedger is distributed as a Python wheel and source distribution for Python 3.11 and newer. Configuration parsing uses the standard-library `tomllib` without a compatibility dependency. Users can invoke the `contractledger` console entry point or `python -m contractledger` from a local repository checkout.
 
 ## Repository state
 
-The checkout contains Python source and the `.ledger/contractledger/` configuration and approved baseline. The current working directory selects the repository root. CI checks the same checkout and invokes the public CLI; optional verifier dependencies are installed only in jobs that select them.
+The checkout contains Python source and the `.ledger/contractledger/` configuration and approved baseline. The current working directory selects the repository root. CI tests Python 3.11 and newer supported lanes and invokes the public CLI; optional verifier dependencies are installed only in jobs that select them. The publishing workflow checks out the exact release tag and verifies artifact versions and contents before upload.
 
 ## Operational boundary
 

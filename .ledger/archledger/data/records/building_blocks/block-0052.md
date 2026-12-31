@@ -9,7 +9,7 @@ section: building_block_view
 level: 2
 parent: block-0050
 order: 10
-version: 21
+version: 22
 diagram: diagram-0072
 quality_characteristics:
   - separate machine and human output
@@ -20,23 +20,32 @@ tags:
 body_format: markdown
 source_refs:
   - path: contractledger/cli.py
-    role: implements
     reason: Coordinates CLI commands and output.
+    role: implements
   - path: contractledger/model.py
-    role: implements
     reason: Defines structured result and finding models.
-  - path: contractledger/view.py
     role: implements
+  - path: contractledger/view.py
     reason: Renders human-readable dashboard output.
+    role: implements
   - path: tests/test_cli.py
-    role: validates
     reason: Covers command parsing, output, and exit status.
+    role: validates
   - path: docs/cli.md
-    role: documents
     reason: Documents public commands and compatibility behavior.
-  - path: docs/effect-aware-verification.md
     role: documents
+  - path: docs/effect-aware-verification.md
     reason: Explains effect, impact, runtime, and cache commands.
+    role: documents
+  - path: contractledger/format_policy.py
+    reason: Provides policy selection and expected formatting behavior.
+    role: implements
+  - path: contractledger/formatting.py
+    reason: Coordinates formatting operations through the CLI.
+    role: implements
+  - path: tests/test_formatting_cli.py
+    reason: Validates formatting command orchestration and user-facing behavior.
+    role: validates
 links:
   - rel: implements
     target: block-0051

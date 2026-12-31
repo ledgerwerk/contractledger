@@ -1,0 +1,97 @@
+schema: releaseledger.entry-batch.v1
+operation: create
+schema_version: 1
+object_type: release_entry_batch
+release_version: 0.2.0
+git_base_ref: 9adfd3930d8cd68a8179a2ff782f67c71f206dd382051b3448867d8614767db5
+git_base_sha: 9adfd3930d8cd68a8179a2ff782f67c71f206dd382051b3448867d8614767db5
+git_head_ref: cf3112d03ee2604717f91d3dace812fb4e812dd587cb31f11e166ddb96434d34
+git_head_sha: cf3112d03ee2604717f91d3dace812fb4e812dd587cb31f11e166ddb96434d34
+git_object_format: sha256
+include_merges: nontrivial
+entries:
+- kind: added
+  summary: Added best-effort static effect analysis with inventory, audit, and strict effect reports
+  status: accepted
+  source_refs:
+  - git:10e5ae850d161bdb3e2536a5b4bfab414b539baa6e071e40aa6efa44870df622
+  paths:
+  - contractledger/analysis.py
+  - contractledger/effect_analysis.py
+  - docs/effect-aware-verification.md
+  sources:
+  - git:10e5ae850d161bdb3e2536a5b4bfab414b539baa6e071e40aa6efa44870df622
+  prs: []
+  issues: []
+  contributors:
+  - '@holgern'
+- kind: added
+  summary: Added isolated runtime audit observation for pytest runs with effects verify
+  status: accepted
+  source_refs: []
+  paths:
+  - contractledger/runtime.py
+  - contractledger/runtime_plugin.py
+  - contractledger/testing.py
+  sources:
+  - git:10e5ae850d161bdb3e2536a5b4bfab414b539baa6e071e40aa6efa44870df622
+  prs: []
+  issues: []
+  contributors:
+  - '@holgern'
+- kind: added
+  summary: Added conservative test-impact planning and incremental pytest selection
+  status: accepted
+  source_refs: []
+  paths:
+  - contractledger/impact.py
+  - contractledger/evidence.py
+  - contractledger/pytest_plugin.py
+  sources:
+  - git:10e5ae850d161bdb3e2536a5b4bfab414b539baa6e071e40aa6efa44870df622
+  prs: []
+  issues: []
+  contributors:
+  - '@holgern'
+- kind: added
+  summary: Added per-symbol verification caching for changed-only verification runs
+  status: accepted
+  source_refs: []
+  paths:
+  - contractledger/verification_cache.py
+  sources:
+  - git:10e5ae850d161bdb3e2536a5b4bfab414b539baa6e071e40aa6efa44870df622
+  prs: []
+  issues: []
+  contributors:
+  - '@holgern'
+- kind: changed
+  summary: Changed status and view output with effect inventory and evidence freshness summaries
+  status: accepted
+  source_refs: []
+  paths:
+  - contractledger/view.py
+  - contractledger/cli.py
+  - docs/machine-interface.md
+  sources:
+  - git:10e5ae850d161bdb3e2536a5b4bfab414b539baa6e071e40aa6efa44870df622
+  prs: []
+  issues: []
+  contributors:
+  - '@holgern'
+- kind: fixed
+  summary: Fixed runtime audit observation and evidence storage on Windows
+  status: accepted
+  source_refs:
+  - git:cf3112d03ee2604717f91d3dace812fb4e812dd587cb31f11e166ddb96434d34
+  paths:
+  - contractledger/runtime.py
+  - contractledger/evidence.py
+  - contractledger/verification_cache.py
+  - tests/test_runtime.py
+  sources:
+  - git:cf3112d03ee2604717f91d3dace812fb4e812dd587cb31f11e166ddb96434d34
+  prs: []
+  issues: []
+  contributors:
+  - '@holgern'

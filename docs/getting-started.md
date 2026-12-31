@@ -1,6 +1,6 @@
 # Getting started
 
-Install ContractLedger from PyPI. It requires Python 3.10 or newer.
+Install ContractLedger from PyPI. It requires Python 3.11 or newer.
 
 ```bash
 python -m pip install contractledger

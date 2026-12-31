@@ -9,51 +9,54 @@ section: building_block_view
 level: 1
 parent: block-0050
 order: 70
-version: 3
+version: 4
 diagram: null
 quality_characteristics: []
 tags: []
 body_format: markdown
 source_refs:
   - path: contractledger/testing.py
-    role: implements
     reason: Builds pytest commands and runs optional incremental evidence collection.
+    role: implements
   - path: contractledger/pytest_plugin.py
-    role: implements
     reason: Captures pytest collection and test-phase outcomes for evidence manifests.
+    role: implements
   - path: contractledger/evidence.py
-    role: implements
     reason: Stores per-test coverage and freshness evidence in a disposable SQLite database.
+    role: implements
   - path: contractledger/runtime.py
-    role: implements
     reason: Runs isolated pytest-child audit observation and writes bounded reports.
+    role: implements
   - path: contractledger/runtime_plugin.py
-    role: implements
     reason: Associates observed audit events with active pytest node IDs.
+    role: implements
   - path: contractledger/verification_cache.py
-    role: implements
     reason: Caches only valid passing contract-verification reports by dependency fingerprint.
+    role: implements
   - path: pyproject.toml
-    role: implements
     reason: Declares testmon and pytest-cov in an optional incremental extra.
-  - path: .gitignore
     role: implements
+  - path: .gitignore
     reason: Excludes disposable test and verification evidence artifacts.
+    role: implements
   - path: tests/test_testing.py
-    role: validates
     reason: Covers pytest mode selection, fallback, and exit-code preservation.
+    role: validates
   - path: tests/test_evidence.py
-    role: validates
     reason: Covers evidence completeness, invalidation, and persistence.
+    role: validates
   - path: tests/test_runtime.py
-    role: validates
     reason: Covers child-process audit reporting, redaction, and completeness.
-  - path: tests/test_verification_cache.py
     role: validates
+  - path: tests/test_verification_cache.py
     reason: Covers fingerprint invalidation and passing-only cache reuse.
+    role: validates
+  - path: tests/test_pytest_plugin.py
+    reason: Covers pytest plugin event and evidence-manifest behavior.
+    role: validates
   - path: docs/effect-aware-verification.md
-    role: documents
     reason: Documents optional integrations, artifact locations, and trust limits.
+    role: documents
 ---
 
 ## Motivation
