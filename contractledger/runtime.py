@@ -80,7 +80,7 @@ class AuditObserver:
                     if enabled
                 ), False
             if isinstance(flags, int):
-                access = flags & os.O_ACCMODE
+                access = flags & (os.O_WRONLY | os.O_RDWR)
                 reads = access in (os.O_RDONLY, os.O_RDWR)
                 writes = access in (os.O_WRONLY, os.O_RDWR)
                 return tuple(

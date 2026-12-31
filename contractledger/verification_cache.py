@@ -8,6 +8,7 @@ import sqlite3
 import sys
 import time
 from collections import defaultdict, deque
+from contextlib import closing
 from importlib.metadata import PackageNotFoundError, version
 from pathlib import Path
 from typing import Any, cast
@@ -160,24 +161,28 @@ class VerificationCache:
 
     def _connect(self) -> sqlite3.Connection:
         connection = sqlite3.connect(self.path, timeout=30)
-        connection.execute("PRAGMA journal_mode=WAL")
-        connection.execute(
-            """CREATE TABLE IF NOT EXISTS verification_cache (
-                cache_key TEXT NOT NULL,
-                fingerprint TEXT NOT NULL,
-                status TEXT NOT NULL,
-                report TEXT NOT NULL,
-                created_at REAL NOT NULL,
-                PRIMARY KEY (cache_key, fingerprint)
-            )"""
-        )
+        try:
+            connection.execute("PRAGMA journal_mode=WAL")
+            connection.execute(
+                """CREATE TABLE IF NOT EXISTS verification_cache (
+                    cache_key TEXT NOT NULL,
+                    fingerprint TEXT NOT NULL,
+                    status TEXT NOT NULL,
+                    report TEXT NOT NULL,
+                    created_at REAL NOT NULL,
+                    PRIMARY KEY (cache_key, fingerprint)
+                )"""
+            )
+        except sqlite3.Error:
+            connection.close()
+            raise
         return connection
 
     def load(self, cache_key: str, fingerprint: str) -> dict[str, Any] | None:
         if not self.available:
             return None
         try:
-            with self._connect() as connection:
+            with closing(self._connect()) as connection, connection:
                 row = connection.execute(
                     "SELECT status, report FROM verification_cache "
                     "WHERE cache_key = ? AND fingerprint = ?",
@@ -215,7 +220,7 @@ class VerificationCache:
             return False
         serialized = json.dumps(report, sort_keys=True, separators=(",", ":"))
         try:
-            with self._connect() as connection:
+            with closing(self._connect()) as connection, connection:
                 connection.execute("BEGIN IMMEDIATE")
                 connection.execute(
                     "DELETE FROM verification_cache WHERE cache_key = ? AND fingerprint != ?",

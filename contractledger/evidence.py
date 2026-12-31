@@ -6,6 +6,7 @@ import os
 import platform
 import sqlite3
 import sys
+from contextlib import closing
 from importlib.metadata import PackageNotFoundError, version
 from pathlib import Path
 from typing import Any, cast
@@ -243,7 +244,7 @@ def record_test_run(
     path = root / EVIDENCE_PATH
     path.parent.mkdir(parents=True, exist_ok=True)
     try:
-        with sqlite3.connect(path, timeout=30) as connection:
+        with closing(sqlite3.connect(path, timeout=30)) as connection, connection:
             connection.execute(
                 "CREATE TABLE IF NOT EXISTS evidence "
                 "(singleton INTEGER PRIMARY KEY CHECK (singleton = 1), payload TEXT NOT NULL)"
@@ -311,7 +312,7 @@ def load_evidence(root: Path) -> dict[str, Any] | None:
     if not path.is_file():
         return None
     try:
-        with sqlite3.connect(path, timeout=5) as connection:
+        with closing(sqlite3.connect(path, timeout=5)) as connection, connection:
             row = connection.execute("SELECT payload FROM evidence WHERE singleton = 1").fetchone()
     except sqlite3.DatabaseError:
         return None

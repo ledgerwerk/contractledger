@@ -7,6 +7,7 @@ import sys
 import tempfile
 import unittest
 from pathlib import Path
+from unittest.mock import patch
 
 from contractledger.runtime import AuditObserver, reset_current_test, set_current_test
 
@@ -46,6 +47,7 @@ class RuntimeObservationTests(unittest.TestCase):
                 capture_output=True,
                 text=True,
             )
+            self.assertEqual(completed.returncode, 0, completed.stdout + completed.stderr)
             report = json.loads(report_path.read_text(encoding="utf-8"))
 
         self.assertEqual(completed.returncode, 0, completed.stdout + completed.stderr)
@@ -95,6 +97,7 @@ class RuntimeObservationTests(unittest.TestCase):
                 capture_output=True,
                 text=True,
             )
+            self.assertEqual(completed.returncode, 0, completed.stdout + completed.stderr)
             report = json.loads(report_path.read_text(encoding="utf-8"))
 
         self.assertEqual(completed.returncode, 0, completed.stdout + completed.stderr)
@@ -125,6 +128,11 @@ class RuntimeObservationTests(unittest.TestCase):
         self.assertEqual(len(report["events"]), 1)
 
     def test_event_classification_does_not_store_arguments(self):
+        with patch.object(os, "O_ACCMODE", create=True, new=None):
+            self.assertEqual(
+                AuditObserver._classify("open", ("secret-path", None, os.O_RDWR)),
+                (("filesystem-read", "filesystem-write"), False),
+            )
         self.assertEqual(
             AuditObserver._classify("socket.connect", ("secret-host",)), (("network-write",), False)
         )
