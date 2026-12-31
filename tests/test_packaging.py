@@ -70,7 +70,7 @@ class AgentSkillReferenceTest(unittest.TestCase):
         self.assertEqual(arguments.strategy_modules, ["repro_strategies"])
 
 
-DIST_DIR = Path(os.environ.get("CONTRACTLEDGER_DIST_DIR", ROOT / "dist"))
+DIST_DIR = Path(os.environ.get("CONTRACTLEDGER_DIST_DIR", ROOT / "dist")).resolve()
 
 
 class WheelSmokeTest(unittest.TestCase):
